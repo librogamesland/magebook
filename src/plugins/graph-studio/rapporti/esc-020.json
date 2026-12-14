@@ -1,0 +1,54 @@
+{
+  "chromium": {
+    "versione": "158.0.8127.0",
+    "esiti": [
+      {
+        "pressione": 1,
+        "grafoVisibile": true,
+        "conferma": true,
+        "bozzaAccessibile": true
+      },
+      {
+        "pressione": 2,
+        "grafoVisibile": true,
+        "conferma": false,
+        "bozzaAccessibile": true
+      },
+      {
+        "pressione": 3,
+        "grafoVisibile": false,
+        "conferma": false,
+        "bozzaAccessibile": false
+      }
+    ],
+    "libroInvariato": true,
+    "errori": [],
+    "superata": false
+  },
+  "firefox": {
+    "versione": "153.0",
+    "esiti": [
+      {
+        "pressione": 1,
+        "grafoVisibile": true,
+        "conferma": true,
+        "bozzaAccessibile": true
+      },
+      {
+        "pressione": 2,
+        "grafoVisibile": true,
+        "conferma": false,
+        "bozzaAccessibile": true
+      },
+      {
+        "pressione": 3,
+        "grafoVisibile": false,
+        "conferma": false,
+        "bozzaAccessibile": false
+      }
+    ],
+    "libroInvariato": true,
+    "errori": [],
+    "superata": false
+  }
+}

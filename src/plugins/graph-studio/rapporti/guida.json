@@ -1,0 +1,22 @@
+{
+  "chromium": {
+    "guide": true,
+    "images": 6,
+    "demo": true,
+    "styles": 4,
+    "dashed": 2,
+    "groupFilter": true,
+    "afterApply": true,
+    "errors": []
+  },
+  "firefox": {
+    "guide": true,
+    "images": 6,
+    "demo": true,
+    "styles": 4,
+    "dashed": 2,
+    "groupFilter": true,
+    "afterApply": true,
+    "errors": []
+  }
+}

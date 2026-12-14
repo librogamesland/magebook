@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph Studio 0.2.1 · Laboratorio del grafo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#163943;background:#f3f6f5;font:17px/1.53 system-ui,sans-serif}
+header{background:#11343e;color:white}header>div,main{max-width:1080px;padding:32px 22px;margin:auto}h1,h2{font:600 clamp(27px,4vw,47px)/1.1 Georgia,serif;margin:12px 0 15px}h2{font-size:clamp(23px,3vw,34px)}
+header p{max-width:770px;color:#dcf7ed}small{font-size:12px;letter-spacing:2px;color:#a1e5d3;font-weight:700}
+nav{display:flex;flex-wrap:wrap;gap:12px;margin:20px auto 0}nav a{font-weight:600;background:#b9f4de;padding:9px 16px;border-radius:8px;color:#11343e;text-decoration:none}
+nav a+a{color:#d8fff1;background:#244b53}a{color:#006059}figure{margin:24px 0}figure img{display:block;width:100%;border-radius:8px;box-shadow:0 6px 25px #19394318}
+figcaption{margin-top:10px;font-size:14px;color:#42636b}p,li{max-width:870px}section{margin-bottom:42px}
+h2 span{color:#137666;font:700 18px system-ui;display:block;margin:10px 0}
+.note{border-left:4px solid #c46b21;background:#fff6e6;padding:14px 20px}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid #d5e0dc;vertical-align:top}table{background:#fff;border-collapse:collapse;font-size:15px;width:100%}th{background:#d9ebe7}td:first-child{font-weight:650}code{overflow-wrap:anywhere}
+@media print{body{background:white;font-size:11pt}nav{display:none}header{color:#163943;background:white}header p,small{color:inherit}section{break-before:page}figure{break-inside:avoid}header>div,main{padding:0}figure img{max-height:53vh;object-fit:contain}}
+</style>
+<header><div><small>MAGEBOOK 1.2.19 &nbsp; / &nbsp; GRAPH STUDIO 0.2.1</small><h1>Scrivere nella mappa delle scelte</h1>
+<p>Il traghetto sta per salpare. Nella storia di prova puoi recuperare una lettera oppure affidarla al marinaio. Usa queste due strade per esplorare il grafo e cambiare una sola scelta.</p>
+<nav><a href="Magebook_Graph_Studio_0_2_1_Prova.html">Apri Magebook con il grafo</a><a href="#nodo">Nodo</a><a href="#arco">Freccia</a><a href="#filtri">Mappa</a><a href="#prova">Playtest</a><a href="#salva">Salva</a></nav>
+</div></header>
+<main>
+<p><b>Per cominciare</b> estrai lo ZIP e apri il file di prova nel browser. In una nuova sessione trovi <i>L’ultimo battello</i>. Se si riapre un altro libro, salvalo prima di caricare <code>strumenti/demo.magebook</code> con <b>File → Apri</b>. Nella barra dei plugin premi <b>Grafo → Apri il grafo</b>. In inglese la scheda si chiama <b>Graph</b>.</p>
+<figure><a href="immagini/demo.png"><img alt="Grafo del racconto dimostrativo con cinque paragrafi" src="immagini/demo.png"></a><figcaption>Il §2 offre due scelte che portano al §4. Il simbolo ×2 spiega perché nella mappa ci sono cinque scelte e quattro frecce. Puoi aprire ogni immagine a piena risoluzione.</figcaption></figure>
+<section id="nodo"><h2><span>01 &nbsp; / &nbsp; IL NODO</span>Fissa il numero oppure la posizione</h2>
+<p>Passa il puntatore sul §1 per leggere il riepilogo. Premi il tasto destro sulla scheda o usa <b>Proprietà…</b>. Da tastiera porta il focus sul nodo e premi <b>Maiusc + F10</b>.</p>
+<figure><a href="immagini/props.png"><img alt="Proprietà del §1 con metadati sul lato sinistro e stile sul lato destro" src="immagini/props.png"></a><figcaption>Il blocco del numero rimane nel libro. Il blocco della posizione impedisce lo spostamento manuale e mantiene il nodo fermo durante la ridisposizione della mappa.</figcaption></figure>
+<p>Nel §2 prova il gruppo <b>Porto</b>, il contrassegno <b>indizio</b> e la nota <i>Rivedere la scena al §4</i>. Scegli <b>Viola</b> e conferma. La nota fa parte del sorgente consegnato a chi riceve il libro. Per citare un paragrafo usa §4. La forma [4] può entrare nell’indice di Magebook anche in una nota.</p>
+<p>Scrivi il contenuto nel pannello laterale. Il conteggio sul nodo è una stima del testo leggibile. Il numero accanto al campo di scrittura riguarda il sorgente, inclusi i marcatori.</p></section>
+<section id="arco"><h2><span>02 &nbsp; / &nbsp; LA FRECCIA</span>Modifica una delle due scelte</h2>
+<p>Fai clic destro sulla freccia §2 → §4. Seleziona un colore e premi <b>Salva stile sulla mappa</b>. Riapri la freccia, scegli la seconda voce e cambia la destinazione in §5. Dopo la conferma il primo rinvio porta ancora al §4. Il secondo compare come nuovo arco verso il §5.</p>
+<figure><a href="immagini/freccia.png"><img alt="Finestra per il collegamento dalla biglietteria alla lettera, con due scelte e palette" src="immagini/freccia.png"></a><figcaption>Lo stile appartiene alla coppia origine–destinazione. Ogni scelta conserva il proprio testo e la propria posizione nel paragrafo.</figcaption></figure>
+<p>Trascina con il tasto destro dal corpo del nodo a un altro nodo per aggiungere una scelta. Se rilasci nel vuoto compare la proposta di un nuovo paragrafo. Puoi usare anche il pallino <b>+</b>. Per aggiungere un nodo indipendente usa il tasto destro sullo sfondo.</p>
+<p><b>Annulla</b> nella barra del grafo ripristina la modifica al testo. Usalo prima di proseguire con la storia originale.</p></section>
+<section id="filtri"><h2><span>03 &nbsp; / &nbsp; LA MAPPA</span>Leggi il percorso in entrambe le direzioni</h2>
+<p>Con il libro di esempio originale aperto, scegli <b>Mappa → Importa mappa</b> e seleziona <code>esempio.mappa.json</code>. Attiva <b>Mostra la minimappa</b> in Mappa. Il ramo del marinaio è tratteggiato. Il rombo sul §2 indica una posizione fissa.</p>
+<figure><a href="immagini/mappa.png"><img alt="Mappa di esempio con quattro frecce colorate, un nodo fissato e la minimappa" src="immagini/mappa.png"></a><figcaption>Il colore personalizzato prevale sul ruolo. Se scegli la vista per gruppo, i nodi che appartengono allo stesso gruppo ricevono lo stesso colore.</figcaption></figure>
+<figure><a href="immagini/legenda.png"><img alt="Pannello della legenda con ruoli, percorsi e filtri" src="immagini/legenda.png"></a><figcaption>Seleziona prima un nodo, poi apri Mappa. «Chi porta qui» risale anche ai predecessori indiretti. «Percorsi fino a qui» mantiene i nodi accessibili dall’inizio che possono raggiungere la selezione.</figcaption></figure>
+<p>Il pulsante di controllo distingue errori e avvisi. Un rinvio senza destinazione impedisce l’applicazione. Puoi correggerlo o creare deliberatamente il nodo con la chiave mancante, se il formato è ammesso. L’avviso «irraggiungibile» comprende i cicli isolati. La partenza convenzionale è §1, poi il primo nodo numerico, infine il primo disponibile.</p></section>
+<section id="prova"><h2><span>04 &nbsp; / &nbsp; PLAYTEST</span>Verifica il viaggio del lettore</h2>
+<p>Seleziona il §1 e premi <b>Playtest</b>. Scegli di tornare in biglietteria. Segui una delle due uscite, poi usa <b>Indietro</b> per verificare l’altra. <b>Dall’inizio</b> azzera il percorso. Esci dalla prova prima di scrivere.</p>
+<figure><a href="immagini/percorso.png"><img alt="Playtest al §2 con la provenienza in arancione e la destinazione in verde" src="immagini/percorso.png"></a><figcaption>Il blu indica il nodo attuale, l’arancione la provenienza e il verde le possibili destinazioni. I percorsi personalizzati tornano visibili quando esci dalla prova.</figcaption></figure>
+<p>Il test segue i rinvii. Le condizioni narrative, gli oggetti posseduti, le variabili e i tiri restano da verificare come lettore. I finali riconosciuti hanno un marcatore di finale o di morte.</p></section>
+<section id="salva"><h2><span>05 &nbsp; / &nbsp; IL PASSAGGIO A MAGEBOOK</span>Conserva libro e mappa</h2>
+<table><thead><tr><th>Contenuto</th><th>Dove rimane</th><th>Come trasferirlo</th></tr></thead><tbody>
+<tr><td>Testi, titoli, scelte, gruppi, note, contrassegni e numeri fissi</td><td>Bozza, poi manoscritto corrente</td><td>Rivedi e applica → Applica a Magebook → File → Salva. Conserva il file .magebook.</td></tr>
+<tr><td>Coordinate, blocchi di posizione, colori e tratteggi</td><td>Sessione locale del browser</td><td>Mappa → Esporta mappa. Conserva il file .mappa.json insieme a quella versione del libro.</td></tr>
+<tr><td>Testo precedente</td><td>Una copia per sessione, fino alle ultime 20 sessioni modificate</td><td>Riapri il grafo e usa Strumenti per scaricare la copia. Nell’editor principale Ctrl+Z annulla l’ultima applicazione prima di altre modifiche.</td></tr>
+<tr><td>Filtri, percorso di prova e vista della minimappa</td><td>Vista corrente</td><td>Da reimpostare all’apertura.</td></tr>
+</tbody></table>
+<p class="note">Una modifica solo visiva lascia disattivato «Rivedi e applica». Esporta la mappa separatamente. Dopo il rimescolamento salva di nuovo entrambi i file. Un libro omonimo con le stesse chiavi potrebbe accettare una mappa destinata a un’altra revisione.</p>
+<p>Usa copie di prova. Nei libri con metadati di rientro protetti di Gamebook Studio puoi ispezionare il grafo, personalizzare la mappa e seguire i percorsi. La scrittura sul libro è disabilitata.</p>
+<a href="Magebook_Graph_Studio_0_2_1_Prova.html">Apri il libro di prova →</a>
+</section>
+</main></html>

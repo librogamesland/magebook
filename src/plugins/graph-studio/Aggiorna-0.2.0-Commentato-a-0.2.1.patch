@@ -1,0 +1,1909 @@
+diff --git a/src/plugins/graph-studio/README.md b/src/plugins/graph-studio/README.md
+index b398a31..9ac8c3a 100644
+--- a/src/plugins/graph-studio/README.md
++++ b/src/plugins/graph-studio/README.md
+@@ -1,4 +1,4 @@
+-# Magebook Graph Studio · 0.2.0
++# Magebook Graph Studio · 0.2.1
+ 
+ Estensione nativa per l’editor web di Magebook 1.2.19. Interfaccia italiana, scheda «Grafo» o «Graph» secondo la lingua dell’editor.
+ 
+@@ -48,7 +48,7 @@ Il primo comando imposta nuovamente node_modules. In una copia già predisposta
+ - I paragrafi si scrivono in sintassi nativa. Il corpo comprende note e marcatori. L’autore può modificarli liberamente nel campo di testo. Eliminare un rinvio breve rimuove il token selezionato e lascia inalterata la frase circostante. I numeri scritti nella prosa o in formule richiedono revisione dopo il rimescolamento.
+ - La ricerca in avanti parte da §1, altrimenti dal primo numero canonico o dal primo nodo. Quella inversa parte dai marcatori final e death. I cicli isolati vengono segnalati. Una condizione dentro la prosa richiede una verifica umana.
+ - L’identità verificata riguarda la stringa dell’editor. Le trasformazioni esterne di codifica o di fine riga all’apertura di un file avvengono prima della lettura del plugin.
+-- Per un’integrazione stabile conviene esporre dall’host una funzione per le occorrenze dei collegamenti, l’identità persistente del libro e il controllo del possesso della sessione. La versione 0.2.0 dipende dalle convenzioni interne del commit esaminato.
++- Per un’integrazione stabile conviene esporre dall’host una funzione per le occorrenze dei collegamenti, l’identità persistente del libro e il controllo del possesso della sessione. La versione 0.2.1 dipende dalle convenzioni interne del commit esaminato.
+ 
+ ## Indicazioni per la manutenzione
+ 
+diff --git a/src/plugins/graph-studio/src/Widget.svelte b/src/plugins/graph-studio/src/Widget.svelte
+index 8fe3903..e46d02a 100644
+--- a/src/plugins/graph-studio/src/Widget.svelte
++++ b/src/plugins/graph-studio/src/Widget.svelte
+@@ -7,14 +7,22 @@
+   // Magebook passa quattro valori al componente. tab identifica la scheda attiva, w è la larghezza
+   // del pannello, store fornisce l’editor e il libro, isResizing indica che il divisore si sta
+   // muovendo.
+-  export let tab, w, store, isResizing
++  /** @type {string} */
++  export let tab
++  /** @type {number} */
++  export let w
++  /** @type {typeof import('../../../javascript/store').store} */
++  export let store
++  /** @type {boolean} */
++  export let isResizing
+   // active conserva la finestra aperta, loading segnala il caricamento ed error contiene un
+-  // eventuale messaggio. lastBackup qui è l’esito dell’applicazione. La copia del testo risiede in
++  // eventuale messaggio. applied indica se la bozza è stata applicata. La copia del testo risiede in
+   // IndexedDB.
+-  let active,
+-    loading = false,
+-    error = '',
+-    lastBackup = null
++  /** @type {ReturnType<typeof import('./mount.js').openGraph> | null} */
++  let active = null
++  let loading = false
++  let error = ''
++  let applied = false
+   let alive = true
+   // Il pannello può sparire mentre si attende il caricamento. alive impedisce a una risposta
+   // tardiva di riaprire la finestra. Il punto interrogativo in active?.destroy() evita di chiamare
+@@ -36,14 +44,14 @@
+       if (alive)
+         // openGraph restituisce un oggetto con il metodo destroy. Alla chiusura esegue la funzione
+         // passata come secondo argomento e libera active per il prossimo clic.
+-        active = openGraph(host, (backup) => {
++        active = openGraph(host, (changed) => {
+           active = null
+-          if (backup !== undefined) lastBackup = backup
++          applied = changed
+         })
+     } catch (e) {
+       // Se il caricamento fallisce, mostra l’errore. finally spegne l’indicatore anche dopo un
+       // errore e permette di riprovare.
+-      error = e.message
++      error = e instanceof Error ? e.message : String(e)
+     } finally {
+       loading = false
+     }
+@@ -53,7 +61,7 @@
+ <!-- La condizione Svelte mostra il contenuto solo nella scheda scelta e con spazio sufficiente. -->
+ {#if tab === 'graphStudio' && w > 28}
+   <section class="start" data-gs="launch">
+-    <div class="brand">MAGEBOOK / GRAPH STUDIO · 0.2.0</div>
++    <div class="brand">MAGEBOOK / GRAPH STUDIO · 0.2.1</div>
+     <h2>Grafo delle scelte</h2>
+     <p>Scrivi i paragrafi e collega i percorsi. Con il tasto destro apri le proprietà di nodi e frecce.</p>
+     <!-- Il prefisso $ legge il valore aggiornato dello store. Il pulsante rimane disattivato finché
+@@ -62,7 +70,7 @@
+       {loading ? 'Caricamento…' : 'Apri il grafo'} <span aria-hidden="true">↗</span>
+     </button>
+     <!-- L’avviso ricorda il secondo passaggio. Per ottenere il file su disco serve File → Salva. -->
+-    {#if lastBackup}
++    {#if applied}
+       <p role="status">
+         Modifiche applicate. Usa <b>File → Salva</b> per scaricare il libro. Per tornare indietro premi Ctrl+Z
+         nell’editor.
+diff --git a/src/plugins/graph-studio/src/Workspace.svelte b/src/plugins/graph-studio/src/Workspace.svelte
+index 15d7e68..e4d3989 100644
+--- a/src/plugins/graph-studio/src/Workspace.svelte
++++ b/src/plugins/graph-studio/src/Workspace.svelte
+@@ -6,7 +6,7 @@
+   // Lo script gestisce lo stato della finestra. Dopo il tag di chiusura dello script trovi i
+   // controlli visibili, che richiamano queste funzioni. L’aspetto è in screen.css.
+   import { palette, roleColors, readFields, writeFields, filterGraph, groupColor } from './analysis.mjs'
+-  import { importMap, exportMap, reposition } from './layout.mjs'
++  import { importMap, exportMap, reposition, line, coordinates, W, H } from './layout.mjs'
+   import { onMount, tick } from 'svelte'
+   import {
+     tokens,
+@@ -20,17 +20,33 @@
+     setChoice,
+     numeric,
+   } from './model.mjs'
+-  import { arrange, line, coordinates, W, H } from './layout.mjs'
++  /** @typedef {import('./graph').Draft} Draft */
++  /** @typedef {import('./graph').Scene} Scene */
++  /** @typedef {import('./graph').Edge} Edge */
++  /** @typedef {import('./graph').Token} Token */
++  /** @typedef {import('./graph').Position} Position */
++  /** @typedef {import('./graph').Positions} Positions */
++  /** @typedef {import('./graph').Point} Point */
++  /** @typedef {import('./graph').Choice} Choice */
++  /** @typedef {import('./graph').Snapshot} Snapshot */
++  /** @typedef {import('./graph').Drag} Drag */
++  /** @typedef {import('./graph').Backup} Backup */
++
+   // mount.js passa due proprietà. bridge espone i dati iniziali e l’accesso controllato
+   // all’editor. finish chiude il grafo e comunica al pannello se la bozza è stata applicata.
+-  export let bridge, finish
++  /** @type {ReturnType<typeof import('./host.js').connect>} */
++  export let bridge
++  /** @type {(applied: boolean) => void} */
++  export let finish
+   const { base } = bridge
+-  const layout = coordinates(base, bridge.id)
++  const layout = coordinates(bridge.id)
+   // base resta il riferimento iniziale. nodes comincia con gli stessi oggetti. Le modifiche
+   // sostituiscono la lista e copiano i nodi cambiati per conservare la versione precedente.
+   // selected è un uid, anche se sullo schermo si legge una chiave come §2.
+-  let nodes = base.nodes,
+-    selected = (base.nodes.find((n) => n.key === '1') || nodes[0])?.uid
++  /** @type {Draft[]} */
++  let nodes = base.nodes
++  /** @type {number|undefined} */
++  let selected = (base.nodes.find((n) => n.key === '1') || nodes[0])?.uid
+   // counter fornisce un’identità nuova a ogni aggiunta. pos associa a ciascun uid le coordinate e
+   // l’aspetto. Non usare il numero del paragrafo come indice di pos, perché può cambiare.
+   let counter = nodes.length,
+@@ -38,62 +54,85 @@
+   // readonly è una stringa. Vuota consente la scrittura, altrimenti spiega il blocco. Il controllo
+   // aggiornato avviene anche in host.js al momento della conferma.
+   const readonly = bridge.restricted()
++  /** @type {HTMLDivElement} */
++  let studio
+   // I primi cinque nomi riceveranno elementi della pagina tramite bind:this. zoom = 1 significa
+   // dimensioni naturali. tx e ty rappresentano lo spostamento della vista in pixel.
+-  let board,
+-    panel,
+-    outline,
+-    firstInput,
+-    editTitle,
+-    zoom = 1,
+-    tx = 0,
+-    ty = 0
++  /** @type {HTMLDivElement} */
++  let board
++  /** @type {HTMLElement} */
++  let panel
++  /** @type {HTMLElement} */
++  let outline
++  /** @type {HTMLInputElement} */
++  let firstInput
++  /** @type {HTMLInputElement} */
++  let editTitle
++  let zoom = 1
++  let tx = 0
++  let ty = 0
+   // drag descrive il gesto in corso. over indica quale nodo potrebbe ricevere il collegamento.
+   // mode sceglie la finestra interna. busy evita altri comandi durante la scrittura. notice è
+   // breve, failure rimane visibile nell’operazione che ha incontrato un errore.
+-  let drag = null,
+-    over = null,
+-    notice = '',
+-    failure = '',
+-    busy = false,
+-    mode = '',
+-    backup = null
++  /** @type {Drag|null} */
++  let drag = null
++  /** @type {number|null|undefined} */
++  let over = null
++  let notice = ''
++  let failure = ''
++  let busy = false
++  let mode = ''
++  /** @type {Backup|null|undefined} */
++  let backup = null
+   // focusMode limita la vista ai vicini. query è la ricerca testuale. history e future contengono
+   // le versioni per Annulla e Ripeti. batch e lastEdit riuniscono più battute consecutive.
+   let focusMode = false
+-  let query = '',
+-    searching = false,
+-    history = [],
+-    future = [],
+-    batch = '',
+-    lastEdit = 0
++  let query = ''
++  let searching = false
++  /** @type {Snapshot[]} */
++  let history = []
++  /** @type {Snapshot[]} */
++  let future = []
++  let batch = ''
++  let lastEdit = 0
+   // choice conserva l’operazione aperta, dest la chiave di arrivo e label la parte cliccabile
+   // della scelta. Il testo effettivo viene prodotto solo alla conferma.
+-  let choice = null,
+-    dest = '',
+-    label = '',
+-    timer
++  /** @type {Choice|null} */
++  let choice = null
++  let dest = ''
++  let label = ''
++  /** @type {ReturnType<typeof setTimeout>} */
++  let timer
+   const kinds = { fixed: 'Fisso', final: 'Finale', death: 'Morte' }
+   // initialFields conserva il modulo appena aperto. fields raccoglie le modifiche ancora da
+   // confermare. edgeKey individua un arco. anchor è il punto di partenza del filtro anche se si
+   // seleziona un altro nodo.
+-  let initialFields,
+-    fields,
+-    edgeKey = '',
+-    hover = null,
+-    hoverTimer,
+-    filter = 'all',
+-    filterKey = '',
+-    anchor = null
++  /** @type {ReturnType<typeof readFields>} */
++  let initialFields
++  /** @type {ReturnType<typeof readFields>} */
++  let fields
++  let edgeKey = ''
++  /** @type {{ n: Scene, x: number, y: number }|null} */
++  let hover = null
++  /** @type {ReturnType<typeof setTimeout>} */
++  let hoverTimer
++  let filter = 'all'
++  let filterKey = ''
++  /** @type {number|undefined} */
++  let anchor
+   // route conserva la sequenza della prova, comprese le ripetizioni. visited conta ogni uid una
+   // sola volta. fileMap è il selettore di file e menuPoint il punto in cui si è fatto clic sullo
+   // sfondo.
+-  let colorMode = 'role',
+-    mini = false,
+-    route = [],
+-    visited = new Set(),
+-    fileMap,
+-    menuPoint = null
++  let colorMode = 'role'
++  let mini = false
++  /** @type {number[]} */
++  let route = []
++  /** @type {Set<number>} */
++  let visited = new Set()
++  /** @type {HTMLInputElement} */
++  let fileMap
++  /** @type {Point|null} */
++  let menuPoint = null
+   let rightClickTime = 0
+   // In Svelte il prefisso $ seguito dai due punti indica un calcolo reattivo. Quando cambia una
+   // dipendenza il risultato viene ricalcolato. Il compilatore ordina i calcoli, perciò graph può
+@@ -108,6 +147,7 @@
+   $: filtered = filterGraph(graph, filter, filterKey, anchor)
+   // Gli identificatori del filtro sono quelli che filterGraph riconosce in analysis.mjs. Le
+   // etichette in italiano sono ciò che legge l’autore.
++  /** @type {Record<string, string>} */
+   const filters = {
+     all: 'Tutto il libro',
+     up: 'Chi porta qui',
+@@ -123,8 +163,16 @@
+   // paint sceglie il colore effettivo della scheda. Durante il playtest prima viene il nodo
+   // attuale, poi il precedente, le destinazioni, gli altri ingressi e infine lo sfondo. Il colore
+   // memorizzato rimane disponibile all’uscita.
++  /**
++   * @param {Scene} n
++   * @param {Position} p
++   * @param {string} modeColor
++   * @param {Scene|undefined} current
++   * @param {number} previous
++   * @param {boolean} playing
++   */
+   function paint(n, p, modeColor, current, previous, playing) {
+-    if (playing) {
++    if (playing && current) {
+       if (n.uid === current.uid) return '#1c55b0'
+       if (n.uid === previous) return '#db5409'
+       if (current.links.some((x) => x.key === n.key)) return '#118258'
+@@ -134,11 +182,15 @@
+     // In modifica la vista per gruppo ha la precedenza per chi ha un gruppo. Altrimenti usiamo il
+     // colore scelto nella scheda oppure il colore automatico del ruolo.
+     if (modeColor === 'group' && n.group) return groupColor(n.group)
+-    return palette[p?.paint] || roleColors[n.kind]
++    return palette[p.paint || 'Auto'] || roleColors[n.kind]
+   }
+   // mapBounds costruisce il riquadro della minimappa. Partiamo dagli estremi delle posizioni
+   // visibili e aggiungiamo l’ingombro delle schede più un margine di 40. Senza punti usiamo una
+   // superficie minima di 1 × 1.
++  /**
++   * @param {Scene[]} list
++   * @param {Positions} loc
++   */
+   function mapBounds(list, loc) {
+     const points = list.map((n) => loc[n.uid])
+     if (!points.length) return { x: 0, y: 0, w: 1, h: 1 }
+@@ -159,6 +211,10 @@
+   }
+   // tip attende 480 millisecondi di permanenza. Usa coordinate dello schermo, sceglie il lato con
+   // spazio disponibile ed evita l’anteprima al tocco o durante un gesto.
++  /**
++   * @param {PointerEvent & {currentTarget: HTMLElement}} e
++   * @param {Scene} n
++   */
+   function tip(e, n) {
+     tipOut()
+     if (drag || mode || e.pointerType === 'touch') return
+@@ -171,17 +227,21 @@
+   }
+   // property apre «Proprietà del nodo». readFields unisce i valori del libro a quelli della mappa.
+   // La copia con ... consente ad Annulla di abbandonare il modulo senza riscrivere il nodo.
++  /** @param {number} uid */
+   function property(uid) {
+     if (trial) return
+     tipOut()
++    const node = graph.byId.get(uid)
++    if (!node) return
+     select(uid)
+-    initialFields = readFields(graph.byId.get(uid), pos[uid])
++    initialFields = readFields(node, pos[uid])
+     fields = { ...initialFields }
+     show('props')
+   }
+   // saveProps separa due destinazioni. Prima writeFields costruisce il corpo del paragrafo. Se il
+   // titolo o il corpo differiscono, update registra una modifica annullabile nella bozza.
+   function saveProps() {
++    if (!picked || selected === undefined) return
+     try {
+       const body = readonly ? picked.body : writeFields(picked, initialFields, fields, toggle)
+       if (!readonly && (fields.title !== picked.title || body !== picked.body)) {
+@@ -195,11 +255,15 @@
+       remember()
+       backdrop()
+     } catch (e) {
+-      failure = e.message
++      failure = e instanceof Error ? e.message : String(e)
+     }
+   }
+   // nodePress riceve la pressione sulla scheda. Il pulsante 2 è il destro. All’inizio non sappiamo
+   // se l’utente farà clic o trascinerà. start conserva l’origine e end deciderà al rilascio.
++  /**
++   * @param {PointerEvent} e
++   * @param {Scene} n
++   */
+   function nodePress(e, n) {
+     if (trial) return
+     if (e.button === 2 && !e.shiftKey) {
+@@ -218,6 +282,10 @@
+   // Il browser può inviare contextmenu prima o dopo il rilascio. Evitiamo una seconda apertura
+   // delle proprietà entro 650 ms dal gesto già gestito. Con Maiusc lasciamo libero il
+   // comportamento del browser.
++  /**
++   * @param {MouseEvent} e
++   * @param {Scene} n
++   */
+   function contextNode(e, n) {
+     if (e.shiftKey) return
+     e.preventDefault()
+@@ -229,9 +297,22 @@
+   let strokePaint = 'Auto',
+     strokeDash = false
+   const arrowColors = ['#879ea6', '#00776c', '#b36a2d', '#db5409', ...Object.values(palette).slice(1)]
++  // Un elemento SVG non riceve automaticamente l’attivazione da tastiera di un pulsante HTML.
++  // Invio e Spazio richiamano la stessa azione del clic ed evitano lo scorrimento della pagina.
++  /**
++   * @param {KeyboardEvent} event
++   * @param {() => void} action
++   */
++  function activate(event, action) {
++    if (event.key !== 'Enter' && event.key !== ' ') return
++    event.preventDefault()
++    if (!event.repeat) action()
++  }
++
+   // saveArrow salva lo stile per la coppia ordinata a → b in pos[a].arrows[b]. Due scelte con gli
+   // stessi estremi condividono la freccia. La direzione b → a può avere un altro aspetto.
+   function saveArrow() {
++    if (!activeEdge) return
+     const { a, b } = activeEdge
+     const arrows = { ...pos[a].arrows }
+     // Con colore automatico e linea continua si elimina la personalizzazione. Il collegamento nel
+@@ -244,6 +325,7 @@
+   }
+   // edgeDialog seleziona l’origine, perché ogni scelta è scritta nel testo del nodo da cui parte.
+   // Per cambiare una specifica occorrenza si prosegue con link.
++  /** @param {Edge} edge */
+   function edgeDialog(edge) {
+     if (trial) return
+     const style = pos[edge.a].arrows?.[edge.b]
+@@ -256,6 +338,7 @@
+   }
+   // walk registra un passo e centra l’arrivo. La sequenza §1 → §2 → §1 contiene tre tappe, ma
+   // soltanto due nodi distinti in visited.
++  /** @param {number|undefined} uid */
+   function walk(uid) {
+     if (!uid) return
+     tipOut()
+@@ -265,6 +348,7 @@
+   }
+   // testStart parte dall’uid scelto, azzera il percorso precedente e riapre tutti i rami. Il
+   // pulsante «Dall’inizio» passa graph.start alla stessa funzione.
++  /** @param {number|undefined} uid */
+   function testStart(uid) {
+     if (!uid) return
+     backdrop()
+@@ -276,9 +360,10 @@
+   }
+   // walkClick controlla la destinazione tra i rinvii del nodo attuale. Le condizioni scritte
+   // dall’autore nella prosa restano da valutare durante il gioco.
++  /** @param {number} uid */
+   function walkClick(uid) {
+     const n = graph.byId.get(uid)
+-    if (picked.links.some((t) => t.key === n.key)) walk(uid)
++    if (n && picked?.links.some((t) => t.key === n.key)) walk(uid)
+     else flash('Scegli una destinazione collegata al paragrafo attuale.')
+   }
+   // leaveTest svuota i dati temporanei della prova e conserva come selezione l’ultima scena
+@@ -291,6 +376,7 @@
+   // filterBy calcola prima i risultati. Se il filtro non trova alcun nodo, mostra il motivo e
+   // lascia la vista precedente. Altrimenti conserva l’origine del filtro e sceglie una selezione
+   // visibile.
++  /** @param {string} which */
+   async function filterBy(which, k = '') {
+     const found = filterGraph(graph, which, k, selected)
+     if (!found.length && which !== 'all') {
+@@ -310,6 +396,7 @@
+   }
+   // Il menu dello sfondo usa il punto effettivo sulla mappa. Durante un trascinamento destro lo
+   // sfondo può ricevere anch’esso contextmenu. La guardia evita una seconda azione.
++  /** @param {MouseEvent} e */
+   function background(e) {
+     if (e.shiftKey || trial) return
+     e.preventDefault()
+@@ -319,9 +406,11 @@
+   }
+   // La creazione guidata accetta chiavi semplici e scarta i nomi già presenti nel prototipo
+   // standard di JavaScript.
++  /** @param {string} key */
+   const repairable = (key) => /^[a-zA-Z0-9_-]+$/.test(key) && !Object.hasOwn(Object.prototype, key)
+   // missing ripara un rinvio rotto su richiesta esplicita. Se manca §4 usiamo proprio "4", anche
+   // se fresh, per creare un nodo indipendente, avrebbe proposto il numero libero successivo.
++  /** @param {Token} t */
+   function missing(t) {
+     if (readonly || graph.byKey.has(t.key) || !repairable(t.key)) return
+     const n = { ...fresh(nodes, ++counter), key: t.key }
+@@ -344,8 +433,8 @@
+   // loadLayout legge un file scelto dall’utente fino a 3.000.000 di byte. L’assegnazione a pos
+   // avviene solo dopo la validazione di importMap. Lo svuotamento finale del selettore consente di
+   // riprovare con lo stesso file.
+-  async function loadLayout(e) {
+-    const file = e.target.files[0]
++  async function loadLayout() {
++    const file = fileMap.files?.[0]
+     if (!file) return
+     try {
+       if (file.size > 3000000) throw Error('File di mappa troppo grande.')
+@@ -355,7 +444,7 @@
+       backdrop()
+       flash('Mappa caricata. Manoscritto invariato.')
+     } catch (e) {
+-      failure = 'Impossibile leggere la mappa. ' + e.message
++      failure = 'Impossibile leggere la mappa. ' + (e instanceof Error ? e.message : String(e))
+     } finally {
+       fileMap.value = ''
+     }
+@@ -414,7 +503,6 @@
+   }
+   // La linea provvisoria appare solo creando un collegamento. L’indicatore dei controlli dà la
+   // precedenza agli errori, seguiti dagli avvisi.
+-  $: connection = drag?.kind === 'port'
+   $: message = graph.errors.length
+     ? graph.errors.length + (graph.errors.length === 1 ? ' errore' : ' errori')
+     : graph.warnings.length
+@@ -425,9 +513,11 @@
+   }
+   // Un titolo mancante lascia posto alla sintesi. Se manca anche il testo usiamo la chiave, così
+   // il nodo rimane riconoscibile mentre lo si scrive.
++  /** @param {Scene} n */
+   const sectionName = (n) => n.title || n.summary || (numeric(n.key) ? 'Paragrafo ' + n.key : n.key)
+   // flash sostituisce il messaggio breve e riavvia l’attesa di 3,4 secondi. Il vecchio timer non
+   // deve cancellare quello nuovo.
++  /** @param {string} s */
+   function flash(s) {
+     notice = s
+     clearTimeout(timer)
+@@ -447,6 +537,9 @@
+   // pendenti chiediamo al browser di avvisare l’autore. È il browser a decidere se mostrare
+   // l’avviso.
+   onMount(() => {
++    // Solo i comandi che risalgono da questo grafo possono attivare le sue scorciatoie.
++    studio.addEventListener('keydown', keys)
++    /** @param {BeforeUnloadEvent} e */
+     const leave = (e) => {
+       if (dirty) {
+         e.preventDefault()
+@@ -466,11 +559,16 @@
+     return () => {
+       clearTimeout(timer)
+       tipOut()
++      studio.removeEventListener('keydown', keys)
+       window.removeEventListener('beforeunload', leave)
+     }
+   })
+   // download prepara un file di testo .magebook. Il suffisso tag distingue bozza, copia precedente
+   // o recupero. Il comando usa il download del browser e lascia all’autore la scelta del percorso.
++  /**
++   * @param {string} text
++   * @param {string} tag
++   */
+   function download(text, tag) {
+     const a = document.createElement('a')
+     a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
+@@ -480,6 +578,10 @@
+   }
+   // badge colloca il contatore ×2 delle scelte multiple. Nei ritorni lo avvicina al bordo di
+   // uscita. Sugli archi discendenti usa il punto intermedio.
++  /**
++   * @param {Point} a
++   * @param {Point} b
++   */
+   function badge(a, b) {
+     const same = a === b
+     if (same || b.y <= a.y + H) return { x: a.x + W / 2 + (same || b.x > a.x ? 49 : -49), y: a.y + H + 37 }
+@@ -514,6 +616,7 @@
+   }
+   // show attiva il pannello indicato da name e aspetta che sia presente. Nella finestra dei rinvii
+   // porta subito il cursore nel primo campo.
++  /** @param {string} name */
+   async function show(name) {
+     tipOut()
+     failure = ''
+@@ -524,6 +627,7 @@
+   }
+   // keys gestisce le scorciatoie. In una finestra interna Tab e Maiusc+Tab scorrono soltanto i
+   // controlli abilitati. composedPath individua il vero bersaglio dell’evento nello Shadow DOM.
++  /** @param {KeyboardEvent} e */
+   function keys(e) {
+     if (mode && e.key === 'Tab') {
+       const items = Array.from(
+@@ -532,10 +636,11 @@
+         ),
+       )
+       if (!items.length) return
+-      const current = items.indexOf(e.composedPath()[0])
++      const current = items.findIndex((elem) => elem === e.composedPath()[0])
+       if (current < 0 || (current === 0 && e.shiftKey) || (current === items.length - 1 && !e.shiftKey)) {
+         e.preventDefault()
+-        items[e.shiftKey ? items.length - 1 : 0].focus()
++        const next = items[e.shiftKey ? items.length - 1 : 0]
++        if (next instanceof HTMLElement) next.focus()
+       }
+     }
+     // Ctrl+S o Cmd+S apre il confronto se la bozza è cambiata. Il comando File → Salva nell’editor
+@@ -546,7 +651,8 @@
+     }
+     // Quando il cursore è in un campo di scrittura lasciamo agire la sua cronologia. Altrove
+     // Ctrl+Z usa la cronologia della bozza, Ctrl+Y o Ctrl+Maiusc+Z ripete.
+-    if (mode || trial || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
++    if (mode || trial || (e.target instanceof Element && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)))
++      return
+     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+       e.preventDefault()
+       rewind(e.shiftKey)
+@@ -559,6 +665,7 @@
+   }
+   // update è il punto comune delle modifiche al libro in bozza. next è la nuova lista e uid la
+   // selezione successiva. Niente viene ancora scritto in CodeMirror.
++  /** @param {Draft[]} next */
+   function update(next, uid = selected, group = '') {
+     if (readonly || busy || trial) return
+     const now = Date.now()
+@@ -582,7 +689,7 @@
+   function rewind(redo = false) {
+     const list = redo ? future : history
+     if (!list.length || busy || readonly || trial) return
+-    const prev = list.at(-1),
++    const prev = list[list.length - 1],
+       cur = { nodes, selected }
+     if (redo) {
+       history = [...history, cur]
+@@ -594,10 +701,14 @@
+     nodes = prev.nodes
+     selected = prev.selected
+     batch = ''
+-    if (pos[selected]) center(selected)
++    if (selected !== undefined && pos[selected]) center(selected)
+   }
+   // change aggiorna un campo del solo nodo selezionato. Con field uguale a 'title', [field]: value
+   // imposta il titolo. Gli altri nodi sono riusati senza modificarli.
++  /**
++   * @param {'body'|'title'} field
++   * @param {string} value
++   */
+   function change(field, value, group = '') {
+     update(
+       nodes.map((n) => (n.uid === selected ? { ...n, [field]: value } : n)),
+@@ -607,16 +718,20 @@
+   }
+   // flag chiede a toggle di inserire o togliere il marcatore nel corpo. Se la sintassi non
+   // permette un intervento sicuro, mostra il motivo senza registrare la modifica.
++  /** @param {string} f */
+   function flag(f) {
++    if (!picked) return
+     try {
+       change('body', toggle(picked.body, f))
+     } catch (e) {
+-      flash(e.message)
++      flash(e instanceof Error ? e.message : String(e))
+     }
+   }
+   // select cambia il nodo attivo. Con go uguale a true sposta anche la vista. Se il nodo è fuori
+   // dal filtro corrente ripristina la vista del libro prima di raggiungerlo.
++  /** @param {number|undefined} uid */
+   function select(uid, go = false) {
++    if (uid === undefined) return
+     tipOut()
+     if (!focusMode && filter !== 'all' && !visibleIds.has(uid)) filter = 'all'
+     if (selected !== uid && panel) panel.scrollTop = 0
+@@ -628,7 +743,9 @@
+   }
+   // center porta il centro della scheda al centro dell’area visibile. Garantisce almeno l’82% di
+   // zoom per rendere leggibile il punto richiesto.
++  /** @param {number|undefined} uid */
+   function center(uid) {
++    if (uid === undefined) return
+     const p = pos[uid]
+     if (!p || !board) return
+     zoom = Math.max(0.82, zoom)
+@@ -652,6 +769,7 @@
+   }
+   // scale tiene fermo il punto sotto il mouse. Se x vale 300, tx vale 100 e zoom passa da 1 a 2,
+   // il punto del grafo a 200 deve apparire ancora a 300. La nuova traslazione sarà −100.
++  /** @param {number} k */
+   function scale(k, x = board.clientWidth / 2, y = board.clientHeight / 2) {
+     const z = Math.max(0.015, Math.min(2.4, zoom * k))
+     tx = x - ((x - tx) * z) / zoom
+@@ -660,26 +778,34 @@
+   }
+   // point sottrae l’origine del riquadro alle coordinate del puntatore nel browser. Il risultato è
+   // espresso in pixel dentro la superficie di lavoro.
++  /** @param {MouseEvent} e */
+   function point(e) {
+     const box = board.getBoundingClientRect()
+     return { x: e.clientX - box.left, y: e.clientY - box.top }
+   }
+   // world annulla prima la traslazione e poi lo zoom. Con tx = 100, zoom = 2 e p.x = 300 il clic
+   // cade a x = 100 sul piano del grafo.
++  /** @param {Point} p */
+   function world(p) {
+     return { x: (p.x - tx) / zoom, y: (p.y - ty) / zoom }
+   }
+   // La rotella cambia lo zoom attorno al puntatore. Il limite sullo spostamento attenua gli scatti
+   // molto grandi di alcuni dispositivi.
++  /** @param {WheelEvent} e */
+   function wheel(e) {
+     const p = point(e)
+     scale(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0018), p.x, p.y)
+   }
+   // start apre un gesto alla volta. pan sposta la vista, node sposta una scheda e port disegna un
+   // collegamento. Il parametro right distingue il trascinamento destro dal pallino +.
++  /**
++   * @param {PointerEvent} e
++   * @param {'port'|'node'|'pan'} kind
++   * @param {number|null} uid
++   */
+   function start(e, kind, uid = null, right = false) {
+     tipOut()
+-    if (trial && uid) return
++    if (kind !== 'pan' && (uid === null || trial)) return
+     if ((!right && e.button !== 0) || drag || (kind === 'port' && readonly && !right)) return
+     searching = false
+     if (uid) select(uid)
+@@ -688,22 +814,22 @@
+     // La cattura del puntatore fa ricevere alla superficie anche i movimenti e il rilascio fuori
+     // dalla scheda. Conserviamo il punto iniziale per calcolare sempre lo spostamento totale.
+     board.setPointerCapture(e.pointerId)
+-    drag = {
+-      kind,
++    const gesture = {
+       right,
+-      uid,
+       id: e.pointerId,
+       x: p.x,
+       y: p.y,
+       px: tx,
+       py: ty,
+-      base: pos[uid],
+       to: world(p),
+       moved: false,
+     }
++    if (kind === 'pan') drag = { ...gesture, kind }
++    else if (uid !== null) drag = { ...gesture, kind, uid, base: pos[uid] }
+   }
+   // move ignora eventi di altri puntatori. dx e dy sono distanze in pixel dal punto iniziale. La
+   // soglia di quattro pixel separa un clic incerto da un trascinamento.
++  /** @param {PointerEvent} e */
+   function move(e) {
+     if (!drag || drag.id !== e.pointerId) return
+     const p = point(e),
+@@ -732,6 +858,7 @@
+   // end chiude il gesto. Conserva destinazione e origine prima di azzerare drag e over, poi
+   // restituisce la cattura. Uno spostamento di scheda viene ricordato qui, evitando una scrittura
+   // per ogni pixel.
++  /** @param {PointerEvent} e */
+   function end(e, cancel = false) {
+     if (!drag || e.pointerId !== drag.id) return
+     const d = drag,
+@@ -759,6 +886,7 @@
+   }
+   // freeSpot trasforma il punto centrale richiesto nell’angolo superiore sinistro. In presenza di
+   // una sovrapposizione prova posizioni sempre più in basso.
++  /** @param {Point} p */
+   function freeSpot(p) {
+     let x = Math.round(p.x - W / 2),
+       y = Math.round(p.y - H / 2)
+@@ -768,7 +896,8 @@
+   }
+   // create aggiunge un paragrafo indipendente, lo rende visibile e attende il campo del titolo.
+   // fresh sceglie la chiave libera. ++counter assegna un nuovo uid interno.
+-  async function create(p) {
++  /** @param {Point|null} p */
++  async function create(p = null) {
+     if (readonly || trial) return
+     filter = 'all'
+     focusMode = false
+@@ -781,9 +910,15 @@
+   }
+   // link apre il modulo senza toccare il testo. token identifica una scelta esistente. key
+   // preseleziona l’arrivo. at è il punto proposto se si vuole creare anche una scena nuova.
++  /**
++   * @param {Token|null} token
++   * @param {string} key
++   * @param {Point|null} at
++   */
+   function link(token = null, key = '', at = null) {
+     if (readonly || trial || !picked) return
+-    choice = { token, origin: selected, source: picked.body, at, add: at ? fresh(nodes, counter + 1) : null }
++    const original = { token, origin: picked.uid, source: picked.body }
++    choice = at ? { ...original, at, add: fresh(nodes, counter + 1) } : { ...original, at: null, add: null }
+     dest = token?.key ?? key
+     label = token?.label ?? ''
+     show('link')
+@@ -792,6 +927,8 @@
+   // destinazioni iniziali ["4","4"]. Se la seconda viene spostata al §5 il risultato previsto è
+   // ["4","5"].
+   function saveLink(remove = false) {
++    if (!choice || !picked) return
++    const { token } = choice
+     try {
+       if (!remove && !choice.add && !target) throw Error('Scegli una destinazione esistente.')
+       const key = choice.add?.key ?? dest
+@@ -805,10 +942,8 @@
+       // Il ricalcolo reattivo di Svelte può ricreare gli oggetti dei rinvii. Riconosciamo quindi
+       // l’occorrenza tramite inizio, fine e testo originale. La sola destinazione "4" non
+       // distinguerebbe le due azioni.
+-      const idx = choice.token
+-        ? picked.links.findIndex(
+-            (t) => t.start === choice.token.start && t.end === choice.token.end && t.raw === choice.token.raw,
+-          )
++      const idx = token
++        ? picked.links.findIndex((t) => t.start === token.start && t.end === token.end && t.raw === token.raw)
+         : intended.length
+       if (idx < 0) throw Error('Seleziona di nuovo la scelta.')
+       // splice aggiorna la sequenza attesa. Il secondo parametro vale 1 se c’è una voce da
+@@ -837,15 +972,16 @@
+         tick().then(() => editTitle?.focus())
+       }
+     } catch (e) {
+-      failure = e.message
++      failure = e instanceof Error ? e.message : String(e)
+     }
+   }
+   // erase protegge i numeri fissi e i nodi con ingressi esterni. Un rinvio a se stessi sparirebbe
+   // insieme alla scena e da solo non impedisce l’eliminazione.
+   function erase() {
++    if (!picked) return
+     if (picked.incoming.some((it) => it.from !== selected) || picked.flags.includes('fixed')) return
+     const next = nodes.filter((n) => n.uid !== selected)
+-    update(next, next[0]?.uid ?? null)
++    update(next, next[0]?.uid)
+     backdrop()
+     if (selected) center(selected)
+   }
+@@ -857,7 +993,7 @@
+       backdrop()
+       flash('Rimescolamento in bozza. Verifica la nuova numerazione.')
+     } catch (e) {
+-      failure = e.message
++      failure = e instanceof Error ? e.message : String(e)
+     }
+   }
+   // apply parte da «Applica a Magebook». busy impedisce una doppia conferma. La parte che
+@@ -883,10 +1019,10 @@
+         window.alert('Testo applicato. Disposizione non salvata per mancanza di spazio.')
+       }
+       finish(true)
+-    // In caso di eccezione lasciamo aperta la bozza e mostriamo la diagnosi. Prima di riprovare va
+-    // verificato se l’errore ha preceduto o seguito la scrittura di CodeMirror.
++      // In caso di eccezione lasciamo aperta la bozza e mostriamo la diagnosi. Prima di riprovare va
++      // verificato se l’errore ha preceduto o seguito la scrittura di CodeMirror.
+     } catch (e) {
+-      failure = e.message
++      failure = e instanceof Error ? e.message : String(e)
+       busy = false
+     }
+   }
+@@ -896,7 +1032,7 @@
+      Le espressioni tra graffe leggono lo stato dello script. on: collega un evento a una funzione,
+      bind: tiene aggiornato un valore e class: applica uno stile quando la condizione è vera. I nomi
+      id sono usati anche dai test automatici. -->
+-<div class="studio" on:keydown={keys}>
++<div class="studio" bind:this={studio} role="group" aria-label="Strumenti del grafo">
+   <!-- Quando è aperta una finestra interna, inert sospende le interazioni con la barra e con il
+        contenuto sottostante. -->
+   <header inert={mode ? true : undefined}>
+@@ -924,7 +1060,7 @@
+       class="ghost"
+       id="play"
+       disabled={!picked}
+-      on:click={() => (trial ? leaveTest() : testStart(picked.uid))}
++      on:click={() => (trial ? leaveTest() : testStart(picked?.uid))}
+       >{trial ? 'Esci dalla prova' : '▷ Playtest'}</button
+     >
+     <button class="ghost" title="Guida e copia di sicurezza" on:click={() => show('help')}>Guida</button>
+@@ -958,7 +1094,7 @@
+           <div class="path">
+             {route
+               .slice(-8)
+-              .map((uid) => '§' + graph.byId.get(uid).key)
++              .map((uid) => '§' + graph.byId.get(uid)?.key)
+               .join(' → ')}
+           </div>
+           <b>{visited.size} visitati</b>
+@@ -1021,7 +1157,7 @@
+         bind:this={board}
+         on:contextmenu={background}
+         class="board"
+-        tabindex="0"
++        tabindex="-1"
+         role="application"
+         aria-label="Grafo delle scelte"
+         class:grabbing={drag?.kind === 'pan'}
+@@ -1042,7 +1178,7 @@
+         <!-- Un’unica trasformazione muove insieme i nodi e le curve SVG. Gli estremi restano
+              allineati anche mentre l’autore ingrandisce o sposta la mappa. -->
+         <div class="world" style:transform={'translate(' + tx + 'px,' + ty + 'px) scale(' + zoom + ')'}>
+-          <svg width="1" height="1" class="arcs" aria-hidden="true">
++          <svg width="1" height="1" class="arcs" role="group" aria-label="Collegamenti">
+             <defs>
+               <!-- Creiamo una punta di freccia riutilizzabile per ciascun colore. L’indice coincide
+                    con quello scelto per il tracciato più sotto. -->
+@@ -1068,7 +1204,7 @@
+               {@const ink =
+                 trial && prev === edge.a && selected === edge.b
+                   ? 3
+-                  : !trial && palette[decoration?.paint]
++                  : !trial && decoration && palette[decoration.paint]
+                     ? arrowColors.indexOf(palette[decoration.paint])
+                     : type}
+               <!-- Primo tracciato, invisibile e più largo della freccia. È la superficie facile da
+@@ -1076,7 +1212,15 @@
+                    menu dello sfondo. -->
+               <path
+                 class="target-line"
+-                data-edge={graph.byId.get(edge.a).key + '-' + graph.byId.get(edge.b).key}
++                role="button"
++                aria-label={'Scelte da §' +
++                  graph.byId.get(edge.a)?.key +
++                  ' a §' +
++                  graph.byId.get(edge.b)?.key}
++                aria-disabled={trial}
++                tabindex={!trial && selected === edge.a ? 0 : -1}
++                on:keydown={(e) => activate(e, () => edgeDialog(edge))}
++                data-edge={graph.byId.get(edge.a)?.key + '-' + graph.byId.get(edge.b)?.key}
+                 d={line(a, b)}
+                 on:pointerdown|stopPropagation={() => {}}
+                 on:click|stopPropagation={() => edgeDialog(edge)}
+@@ -1115,7 +1259,7 @@
+             {/each}
+             <!-- Finché il tasto è premuto disegniamo una linea provvisoria dal punto di uscita al
+                  cursore. Il manoscritto cambierà soltanto se l’autore conferma la scelta. -->
+-            {#if connection}
++            {#if drag?.kind === 'port'}
+               <path
+                 d={'M' +
+                   (pos[drag.uid].x + W / 2) +
+@@ -1137,12 +1281,14 @@
+           {#each visible as n (n.uid)}
+             <div
+               class="node"
++              role="group"
++              aria-label={'Nodo §' + n.key}
+               class:far={!n.fromStart && numeric(n.key)}
+               class:playing={trial}
+               class:both={trial &&
+                 n.uid !== selected &&
+                 n.incoming.some((i) => i.from === selected) &&
+-                n.links.some((t) => t.key === picked.key)}
++                n.links.some((t) => t.key === picked?.key)}
+               class:dim={trial && n.uid !== selected && n.uid !== prev && !nearby.has(n.uid)}
+               style:--paint={paint(n, pos[n.uid], colorMode, picked, prev, trial)}
+               on:contextmenu|stopPropagation={(e) => contextNode(e, n)}
+@@ -1242,6 +1388,10 @@
+           <svg width="160" height="107" viewBox={bounds.x + ' ' + bounds.y + ' ' + bounds.w + ' ' + bounds.h}>
+             {#each visible as n}
+               <rect
++                role="button"
++                aria-label={'Centra §' + n.key}
++                tabindex="0"
++                on:keydown={(e) => activate(e, () => (trial ? center(n.uid) : select(n.uid, true)))}
+                 x={pos[n.uid].x}
+                 y={pos[n.uid].y}
+                 width={W}
+@@ -1314,7 +1464,7 @@
+         <p class="muted">Prova dei rinvii. Le condizioni scritte nella prosa restano a cura del lettore.</p>
+       {:else if picked}
+         <div class="row heading">
+-          <strong>§{picked.key}</strong><button id="props" on:click={() => property(picked.uid)}
++          <strong>§{picked.key}</strong><button id="props" on:click={() => picked && property(picked.uid)}
+             >Proprietà…</button
+           >
+         </div>
+@@ -1331,7 +1481,7 @@
+             bind:this={editTitle}
+             value={picked.title}
+             placeholder="Titolo facoltativo"
+-            on:input={(e) => change('title', e.target.value, 'title' + selected)}
++            on:input={(e) => change('title', e.currentTarget.value, 'title' + selected)}
+           /></label
+         >
+         <div class="chips">
+@@ -1353,7 +1503,7 @@
+             readonly={!!readonly}
+             value={picked.body}
+             placeholder="Scrivi il paragrafo…"
+-            on:input={(e) => change('body', e.target.value, 'body' + selected)}
++            on:input={(e) => change('body', e.currentTarget.value, 'body' + selected)}
+           ></textarea>
+         </label>
+         <div class="row middle">
+@@ -1375,7 +1525,7 @@
+               class="jump"
+               disabled={!graph.byKey.has(t.key)}
+               title="Vai alla destinazione"
+-              on:click={() => select(graph.byKey.get(t.key).uid, true)}>→ §{t.key}</button
++              on:click={() => select(graph.byKey.get(t.key)?.uid, true)}>→ §{t.key}</button
+             >
+           </div>
+         {:else}
+@@ -1552,25 +1702,28 @@
+             <button class="deep" id="prop-save" on:click={saveProps}>Conferma proprietà</button>
+           </div>
+         {:else if mode === 'edge' && activeEdge}
++          {@const edge = activeEdge}
++          {@const source = graph.byId.get(edge.a)}
++          {@const destination = graph.byId.get(edge.b)}
+           <!-- La direzione dipende dalla coppia origine e arrivo. Invertire i due estremi
+                identificherebbe una freccia diversa. -->
+           <h2 id="modal-heading">
+-            Arco · §{graph.byId.get(activeEdge.a).key} → §{graph.byId.get(activeEdge.b).key}
++            Arco · §{source?.key} → §{destination?.key}
+           </h2>
+           <p>
+-            <b>{sectionName(graph.byId.get(activeEdge.a))}</b> →
+-            <b>{sectionName(graph.byId.get(activeEdge.b))}</b>
++            <b>{source && sectionName(source)}</b> →
++            <b>{destination && sectionName(destination)}</b>
+           </p>
+           <p class="muted">
+-            {activeEdge.a === activeEdge.b
++            {edge.a === edge.b
+               ? 'Ritorno allo stesso nodo.'
+-              : graph.edges.some((e) => e.a === activeEdge.b && e.b === activeEdge.a)
++              : graph.edges.some((e) => e.a === edge.b && e.b === edge.a)
+                 ? 'Esiste anche il collegamento inverso.'
+                 : 'Collegamento a senso unico.'} Premi una scelta per cambiarne testo o destinazione.
+           </p>
+           <!-- Le voci multiple corrispondono alle singole occorrenze. Passiamo a link il rinvio
+                completo, comprensivo della posizione nel testo. -->
+-          {#each activeEdge.links as t, i}
++          {#each edge.links as t, i}
+             <button class="issue edge-choice" disabled={!!readonly} on:click={() => link(t)}
+               >{i + 1}. {t.hint || t.raw} · {t.long ? 'esteso' : 'breve'} ↗</button
+             >
+@@ -1578,7 +1731,7 @@
+           <div class="actions">
+             <button
+               on:click={() => {
+-                select(activeEdge.b, true)
++                select(edge.b, true)
+                 backdrop()
+               }}>Vai all’arrivo</button
+             >
+@@ -1586,7 +1739,7 @@
+               class="deep"
+               disabled={!!readonly}
+               id="edge-add"
+-              on:click={() => link(null, graph.byId.get(activeEdge.b).key)}>＋ Altra scelta</button
++              on:click={() => destination && link(null, destination.key)}>＋ Altra scelta</button
+             >
+           </div>
+           <!-- Le preferenze si applicano all’intera freccia. Il pulsante di salvataggio dello stile
+@@ -1705,7 +1858,7 @@
+               backdrop()
+             }}>Inquadra la mappa</button
+           >
+-        {:else if mode === 'link'}
++        {:else if mode === 'link' && choice && picked}
+           <h2 id="modal-heading">{choice.token ? 'Modifica scelta' : 'Nuova scelta'} · §{picked.key}</h2>
+           <!-- Il modulo blocca l’invio HTML tradizionale, che ricaricherebbe la pagina. La conferma
+                manda i dati a saveLink e mantiene la bozza aperta. -->
+@@ -1862,7 +2015,7 @@
+             class="issue"
+             id="backup"
+             disabled={!backup}
+-            on:click={() => download(backup.text, 'precedente')}
++            on:click={() => backup && download(backup.text, 'precedente')}
+             >Scarica la copia precedente {backup
+               ? ' · ' + new Date(backup.time).toLocaleString('it-IT')
+               : ''}</button
+@@ -1880,7 +2033,7 @@
+             rimescolamento nella bozza.
+           </p>
+           <div class="actions"><button id="mix" class="deep" on:click={mix}>Rimescola in bozza</button></div>
+-        {:else if mode === 'delete'}
++        {:else if mode === 'delete' && picked}
+           <h2 id="modal-heading">Elimina §{picked.key}</h2>
+           <!-- Prima di mostrare la conferma di eliminazione spieghiamo all’autore eventuali blocchi
+                e ingressi da correggere. -->
+diff --git a/src/plugins/graph-studio/src/analysis.mjs b/src/plugins/graph-studio/src/analysis.mjs
+index 74e0aca..dfcb351 100644
+--- a/src/plugins/graph-studio/src/analysis.mjs
++++ b/src/plugins/graph-studio/src/analysis.mjs
+@@ -2,8 +2,13 @@
+ // inspect in model.mjs prepara la lista dei nodi e degli archi. Qui classifichiamo le scene,
+ // individuiamo i percorsi e trasformiamo le proprietà del modulo in testo Magebook. Nessuna
+ // funzione di questo file scrive sul disco o nell’editor.
++/** @typedef {import('./graph').Graph} Graph */
++/** @typedef {import('./graph').Scene} Scene */
++/** @typedef {import('./graph').Position} Position */
++
+ // La mappa conserva il nome del colore. Auto, essendo una stringa vuota, lascia a paint in
+ // Workspace.svelte la scelta della tinta secondo il ruolo.
++/** @type {Record<string, string>} */
+ export const palette = {
+   Auto: '',
+   Oceano: '#1c55b0',
+@@ -29,14 +34,19 @@ export const roleColors = {
+ // reach restituisce l’insieme degli uid raggiungibili, punti di partenza inclusi. reverse = true
+ // risale gli ingressi. Partendo dal §4 del racconto di prova, la risalita incontra prima il §2,
+ // poi il §1.
++/**
++ * @param {Graph} g
++ * @param {number[]} starts
++ */
+ export function reach(g, starts, reverse = false) {
+-  // found registra i nodi già scoperti. todo conserva quelli ancora da esaminare. Una lista
++  // found registra i nodi già scoperti. pending conserva quelli ancora da esaminare. Una lista
+   // esplicita evita di accumulare chiamate ricorsive su un libro molto lungo.
+   const found = new Set(starts),
+-    todo = Array.from(found)
+-  while (todo.length) {
+-    const id = todo.pop(),
+-      n = g.byId.get(id)
++    pending = Array.from(found)
++  while (pending.length) {
++    const id = pending.pop()
++    if (id === undefined) break
++    const n = g.byId.get(id)
+     if (!n) continue
+     // Gli ingressi contengono già un uid in from. Per le uscite bisogna cercare la chiave testuale
+     // in byKey e leggere l’uid della destinazione. Se manca, il controllo seguente la salta.
+@@ -44,7 +54,7 @@ export function reach(g, starts, reverse = false) {
+       if (k !== undefined && !found.has(k)) {
+         // Segniamo il nodo appena lo aggiungiamo alla lista. In un ciclo §2 → §3 → §2, il secondo
+         // incontro con §2 non aggiunge altro lavoro.
+-        todo.push(k)
++        pending.push(k)
+         found.add(k)
+       }
+   }
+@@ -52,10 +62,10 @@ export function reach(g, starts, reverse = false) {
+ }
+ // classify completa gli oggetti creati da inspect. Un paragrafo può avere ingressi e tuttavia
+ // restare isolato dall’inizio. Per scoprirlo servono i percorsi, oltre al conteggio delle frecce.
++/** @param {Graph} g */
+ export function classify(g) {
+   // byId permette la ricerca tramite uid. Per scegliere la partenza proviamo in ordine §1, il
+   // primo numero canonico e il primo nodo presente. Un libro vuoto non ha una partenza.
+-  g.byId = new Map(g.list.map((n) => [n.uid, n]))
+   g.start = g.byKey.get('1')?.uid ?? g.list.find((n) => /^[1-9]\d*$/.test(n.key))?.uid ?? g.list[0]?.uid
+   // Scendendo dall’inizio otteniamo yes. Risalendo contemporaneamente da tutti i finali e le morti
+   // otteniamo canEnd. Due visite bastano per rispondere alle due domande per ogni nodo.
+@@ -130,11 +140,13 @@ export function classify(g) {
+ // sequenza di accenti gravi. Il riferimento \1 cerca la stessa sequenza a chiusura.
+ // Una citazione [2] in nota sparisce dalle scelte, ma la scelta successiva mantiene la sua
+ // posizione nel sorgente. Per delimitatori complessi controllare il testo originale.
++/** @param {string} s */
+ export function withoutNotes(s) {
+   return s.replace(/(\x60+)([\s\S]*?)\1/g, (part) => part.replace(/[^\n]/g, ' '))
+ }
+ // groupColor calcola una tonalità ripetibile dal nome del gruppo. Il resto della divisione per 360
+ // dà l’angolo nella ruota dei colori. Due nomi diversi possono produrre la stessa tinta.
++/** @param {string} s */
+ export function groupColor(s) {
+   let hash = 0
+   for (const c of s) hash = (31 * hash + c.charCodeAt(0)) | 0
+@@ -147,6 +159,10 @@ const groupRE = /^\s*\[group\]:<> \("([^"\n]*)"\)\s*$/
+ // readFields copia i valori del nodo n e della sua posizione p nei campi della finestra. Si
+ // possono cambiare e annullare prima della conferma. notes permette di impedire la modifica
+ // guidata di più note omonime.
++/**
++ * @param {Scene} n
++ * @param {Position} p
++ */
+ export function readFields(n, p) {
+   const lines = n.body.split('\n'),
+     notes = lines.filter((x) => x.startsWith(notePrefix) && x.endsWith('\x60'))
+@@ -167,10 +183,21 @@ export function readFields(n, p) {
+ // writeFields restituisce il corpo aggiornato. initial contiene i valori di apertura e v quelli
+ // richiesti. Il chiamante saveProps si occupa separatamente del titolo e dell’aspetto. toggle
+ // arriva da model.mjs come parametro.
++/**
++ * @param {Scene} n
++ * @param {ReturnType<typeof readFields>} initial
++ * @param {ReturnType<typeof readFields>} v
++ * @param {typeof import('./model.mjs').toggle} toggle
++ */
+ export function writeFields(n, initial, v, toggle) {
+   let body = n.body
+   // line riceve un criterio di ricerca, la nuova riga e il nome da usare in eventuali errori. Con
+   // due corrispondenze la sostituzione sarebbe ambigua e viene interrotta.
++  /**
++   * @param {(text: string) => boolean} test
++   * @param {string} next
++   * @param {string} desc
++   */
+   function line(test, next, desc) {
+     const parts = body.split('\n'),
+       matches = parts.filter(test)
+@@ -244,13 +271,21 @@ export function writeFields(n, initial, v, toggle) {
+ }
+ // filterGraph restituisce un sottoinsieme dei nodi per la vista. anchor è l’uid selezionato al
+ // momento della richiesta. key indica il gruppo o il tipo quando il filtro lo richiede.
++/**
++ * @param {Graph} graph
++ * @param {string} kind
++ * @param {string} key
++ * @param {number|undefined} anchor
++ */
+ export function filterGraph(graph, kind, key, anchor) {
+-  const n = graph.byId.get(anchor)
++  const n = anchor === undefined ? undefined : graph.byId.get(anchor)
+   // up risale gli ingressi, down segue le uscite. ending conserva l’intersezione tra i nodi
+   // raggiungibili dalla partenza e quelli che possono arrivare all’obiettivo. Mostra possibili
+   // passaggi, senza enumerare tutte le sequenze.
+   const part =
+-    kind === 'up' || kind === 'down' || kind === 'ending' ? reach(graph, [anchor], kind !== 'down') : null
++    n && (kind === 'up' || kind === 'down' || kind === 'ending')
++      ? reach(graph, [n.uid], kind !== 'down')
++      : null
+   return graph.list.filter((x) => {
+     if (kind === 'group') return x.group === key
+     if (kind === 'type') return x.kind === key
+diff --git a/src/plugins/graph-studio/src/graph.d.ts b/src/plugins/graph-studio/src/graph.d.ts
+new file mode 100644
+index 0000000..8f379bf
+--- /dev/null
++++ b/src/plugins/graph-studio/src/graph.d.ts
+@@ -0,0 +1,110 @@
++// Tipi condivisi dal grafo. Questo file descrive i dati letti e scritti dai moduli JavaScript.
++// Non viene eseguito nel browser e non introduce un formato di salvataggio.
++export type Host = Awaited<typeof import('../../../javascript/store').store>
++export type Index = import('../../../javascript/book-utils').BookIndex
++export type Backup = { id: string; time: number; text: string }
++
++// uid resta stabile in memoria anche dopo il rimescolamento. key è la chiave visibile nel libro.
++export interface Draft {
++  uid: number
++  key: string
++  title: string
++  body: string
++  group: string
++  tail: string
++  header?: string
++  originalKey?: string
++  originalTitle?: string
++  raw?: string
++  start?: number
++}
++
++// Il testo e le posizioni iniziali esistono soltanto per i capitoli già presenti all’apertura.
++export interface Original extends Draft {
++  header: string
++  originalKey: string
++  originalTitle: string
++  raw: string
++  start: number
++}
++export interface Book {
++  nodes: Original[]
++  text: string
++  prefix: string
++  title: string
++  author: string
++  short: boolean
++  protected: boolean
++}
++
++// Ogni scelta conserva i confini nel testo. Più scelte distinte possono formare una sola freccia.
++export interface Token {
++  start: number
++  end: number
++  targetAt: number
++  key: string
++  long: boolean
++  raw: string
++  label: string
++  hint: string
++}
++export type Edge = { id: string; a: number; b: number; links: Token[] }
++export type Issue = [uid: number, message: string]
++export type Change = { from: number; to: number; insert: string }
++
++// Dati di lettura calcolati dalla bozza. La posizione sullo schermo resta separata.
++export interface Scene extends Draft {
++  flags: string[]
++  links: Token[]
++  incoming: { from: number; key: string; t: Token }[]
++  fromStart: boolean
++  canEnd: boolean
++  parents: number
++  children: number
++  kind: keyof typeof import('./analysis.mjs').roleColors
++  prose: string
++  summary: string
++  words: number
++  characters: number
++}
++export interface Graph {
++  list: Scene[]
++  byKey: Map<string, Scene>
++  byId: Map<number, Scene>
++  start?: number
++  errors: Issue[]
++  warnings: Issue[]
++  edges: Edge[]
++  choices: number
++}
++
++// Stile in memoria e rappresentazione nel file della mappa. Il file usa le chiavi del libro.
++export type Point = { x: number; y: number }
++export type Stroke = { paint: string; dash: boolean }
++export interface Position extends Point {
++  paint?: string
++  pin?: boolean
++  arrows?: Record<number, Stroke>
++}
++export type Positions = Record<number, Position>
++export interface SavedPoint extends Point {
++  paint?: string
++  pin?: boolean
++  lines?: [string, Stroke][]
++}
++
++// Il trascinamento dello sfondo non ha un nodo di partenza. Gli altri due gesti ne hanno uno.
++export type Drag = Point & {
++  right: boolean
++  id: number
++  px: number
++  py: number
++  to: Point
++  moved: boolean
++} & ({ kind: 'pan' } | { kind: 'node' | 'port'; uid: number; base: Position })
++export type Snapshot = { nodes: Draft[]; selected: number | undefined }
++export type Choice = {
++  token: Token | null
++  origin: number
++  source: string
++} & ({ add: Draft; at: Point } | { add: null; at: null })
+diff --git a/src/plugins/graph-studio/src/host.js b/src/plugins/graph-studio/src/host.js
+index 2ea4376..ffff5dd 100644
+--- a/src/plugins/graph-studio/src/host.js
++++ b/src/plugins/graph-studio/src/host.js
+@@ -17,12 +17,18 @@ import { plan, splitBook } from './model.mjs'
+ 
+ // Dexie semplifica l’uso di IndexedDB, il database locale del browser. Nella raccolta copies, id
+ // identifica una sessione e time permette di ordinare le copie per data.
++/** @type {Dexie} */
+ const db = new Dexie('magebook-graph-studio')
+ db.version(1).stores({ copies: 'id,time' })
++// table legge la stessa raccolta dello schema e permette di verificare record e chiave.
++/** @type {import('dexie').Table<import('./graph').Backup, string>} */
++const copies = db.table('copies')
+ // connect restituisce le operazioni che Workspace riceverà come bridge. Le funzioni interne
+ // continuano ad avere accesso al libro e alla fotografia iniziale anche dopo il ritorno di
+ // connect.
+-export function connect({ book, editor }) {
++/** @param {import('./graph').Host} host */
++export function connect(host) {
++  const { book, editor } = host
+   const base = splitBook(book.text, book.index)
+   // msession identifica la sessione. lock() legge il valore attuale della chiave di blocco.
+   // initialLock conserva quello trovato all’apertura, per rilevare il passaggio a un’altra scheda.
+@@ -60,9 +66,10 @@ export function connect({ book, editor }) {
+   }
+   // commit riceve tutti i nodi della bozza. In caso di successo restituisce { persisted }. Un
+   // errore interrompe il percorso e viene mostrato da apply in Workspace.svelte.
++  /** @param {import('./graph').Draft[]} nodes */
+   async function commit(nodes) {
+     const reason = restricted()
+-    if (reason) throw Error(reason)
++    if (reason || !id) throw Error(reason || 'Sessione assente.')
+     // 1 · plan rilegge la bozza con il parser di Magebook. text è il risultato completo previsto.
+     // changes è l’elenco delle sostituzioni da inviare a CodeMirror.
+     const { changes, text } = plan(base, nodes, indexBook)
+@@ -83,12 +90,12 @@ export function connect({ book, editor }) {
+     // 3 · Copia del testo iniziale. La transazione raggruppa salvataggio e pulizia. Un errore in
+     // questa fase impedisce di arrivare alla scrittura nell’editor.
+     try {
+-      await db.transaction('rw', db.copies, async () => {
++      await db.transaction('rw', copies, async () => {
+         // put sostituisce la copia precedente della stessa sessione. Ordinando dalla più recente e
+         // saltando le prime 20, restano le chiavi da eliminare.
+-        await db.copies.put({ id, time: Date.now(), text: base.text })
+-        const old = await db.copies.orderBy('time').reverse().offset(20).primaryKeys()
+-        await db.copies.bulkDelete(old)
++        await copies.put({ id, time: Date.now(), text: base.text })
++        const old = await copies.orderBy('time').reverse().offset(20).primaryKeys()
++        await copies.bulkDelete(old)
+       })
+     } catch {
+       throw Error('Backup locale non riuscito. Libera spazio e riprova. Nessuna modifica applicata.')
+@@ -120,12 +127,15 @@ export function connect({ book, editor }) {
+     // apply tenterà di scaricare una copia di recupero.
+     let persisted = false
+     try {
+-      const session = JSON.parse(localStorage.getItem('mage-session-last-data'))
++      const session = JSON.parse(localStorage.getItem('mage-session-last-data') ?? 'null')
+       persisted = session?.id === id && session?.data?.book === text
+-    } catch {}
++    } catch {
++      // Una sessione illeggibile richiede lo stesso recupero di una sessione assente.
++      persisted = false
++    }
+     return { persisted }
+   }
+   // readBackup cerca la copia con l’id di questa sessione. Le altre copie conservate restano
+   // separate.
+-  return { base, id, restricted, commit, readBackup: () => (id ? db.copies.get(id) : Promise.resolve(null)) }
++  return { base, id, restricted, commit, readBackup: () => (id ? copies.get(id) : Promise.resolve(null)) }
+ }
+diff --git a/src/plugins/graph-studio/src/layout.mjs b/src/plugins/graph-studio/src/layout.mjs
+index 77f9f5f..e47e81b 100644
+--- a/src/plugins/graph-studio/src/layout.mjs
++++ b/src/plugins/graph-studio/src/layout.mjs
+@@ -2,19 +2,36 @@
+ // Le coordinate appartengono al piano del grafo. Zoom e scorrimento cambiano il modo di guardarlo.
+ // Le coordinate memorizzate rimangono nello stesso sistema di riferimento.
+ import { palette } from './analysis.mjs'
++/** @typedef {import('./graph').Graph} Graph */
++/** @typedef {import('./graph').Scene} Scene */
++/** @typedef {import('./graph').Draft} Draft */
++/** @typedef {import('./graph').Book} Book */
++/** @typedef {import('./graph').Point} Point */
++/** @typedef {import('./graph').Positions} Positions */
++/** @typedef {import('./graph').SavedPoint} SavedPoint */
++/** @typedef {import('./graph').Stroke} Stroke */
++
+ // Un colore locale sconosciuto ripiega su Auto. W e H sono larghezza e altezza della scheda prima
+ // dello zoom. Anche aggancio delle frecce e risposta ai trascinamenti usano queste misure.
+-const authorizedPaint = (s) => (Object.hasOwn(palette, s) ? s : 'Auto')
++/** @param {string|undefined} s */
++const authorizedPaint = (s) => (s && Object.hasOwn(palette, s) ? s : 'Auto')
+ export const W = 208,
+   H = 104
+ // arrange dispone i nodi per livelli. Ogni riga raccoglie nodi scoperti alla stessa distanza dalla
+ // radice. Il risultato pos associa a ogni uid l’angolo superiore sinistro della scheda.
++/** @param {Graph} graph */
+ export function arrange(graph) {
+-  const seen = new Set(),
+-    rows = [],
+-    bands = []
++  const seen = new Set()
++  /** @type {Scene[][]} */
++  const rows = []
++  /** @type {Scene[][]} */
++  const bands = []
+   // visit inserisce la prima volta soltanto. Serve sia per evitare duplicati nei bivi che
+   // convergono sia per fermare i percorsi circolari.
++  /**
++   * @param {Scene|undefined} n
++   * @param {number} k
++   */
+   function visit(n, k) {
+     if (!n || seen.has(n.uid)) return
+     seen.add(n.uid)
+@@ -41,6 +58,7 @@ export function arrange(graph) {
+   for (let i = 0; i < extra.length; i += 6) bands.push(extra.slice(i, i + 6))
+   // Per due nodi in una fascia, j vale 0 e 1. Sottraendo 0,5 e moltiplicando per 272 otteniamo x =
+   // −136 e +136. Ogni fascia scende di 179 unità.
++  /** @type {Positions} */
+   const pos = {}
+   bands.forEach((row, i) =>
+     row.forEach((n, j) => {
+@@ -52,6 +70,10 @@ export function arrange(graph) {
+ // line restituisce la stringa d di un percorso SVG. M sposta la punta iniziale, C descrive una
+ // curva cubica tramite due punti di controllo e un arrivo, L traccia un segmento. La punta della
+ // freccia è inserita dal componente Svelte.
++/**
++ * @param {Point} a
++ * @param {Point} b
++ */
+ export function line(a, b) {
+   // Si esce dal centro del bordo inferiore di a e si entra al centro del bordo superiore di b.
+   // Queste coordinate sono le destinazioni geometriche, prima della trasformazione di zoom.
+@@ -127,6 +149,10 @@ export function line(a, b) {
+ // points prepara le coppie da salvare. Nella bozza la scena porta lo stesso uid dopo uno scambio
+ // di numeri. Alla riapertura l’uid potrà essere diverso. Per questo nel file si scrivono le chiavi
+ // correnti del libro.
++/**
++ * @param {Draft[]} nodes
++ * @param {Positions} pos
++ */
+ function points(nodes, pos) {
+   const keys = new Map(nodes.map((n) => [n.uid, n.key]))
+   return nodes
+@@ -145,7 +171,12 @@ function points(nodes, pos) {
+ // restorePoint fa il percorso inverso. Ricostruisce gli stili per uid a partire dalla chiave di
+ // destinazione. In modalità rigorosa, usata per l’importazione, una riga di arco non valida
+ // interrompe la lettura.
++/**
++ * @param {Graph} g
++ * @param {SavedPoint} p
++ */
+ function restorePoint(g, p, strict = false) {
++  /** @type {Record<number, Stroke>} */
+   const arrows = {}
+   if (p.lines !== undefined) {
+     if (!Array.isArray(p.lines)) throw Error('Elenco di archi non valido.')
+@@ -162,18 +193,19 @@ function restorePoint(g, p, strict = false) {
+   }
+   return { x: p.x, y: p.y, paint: authorizedPaint(p.paint), pin: p.pin === true, arrows }
+ }
+-// coordinates crea due funzioni legate all’id della sessione. Il parametro base è mantenuto nella
+-// firma. La chiave v2 dipende solo dall’id, così due sessioni con titoli e autori identici restano
+-// separate.
+-export function coordinates(base, id) {
+-  const identity = [id]
+-  const key = 'magebook.graph.v2.' + JSON.stringify(identity)
++// La chiave v2 contiene l’id della sessione racchiuso in una lista, come sulla 0.2.0.
++// Due sessioni con lo stesso titolo e autore mantengono mappe separate.
++/** @param {string|null} id */
++export function coordinates(id) {
++  const key = 'magebook.graph.v2.' + JSON.stringify([id])
+   return {
+     // Prima prepariamo una disposizione completa. Poi sostituiamo soltanto i punti disponibili con
+     // coordinate finite e nell’intervallo previsto. Le schede nuove hanno già una posizione.
++    /** @param {Graph} graph */
+     load(graph) {
+       const pos = arrange(graph)
+       try {
++        /** @type {Map<string, SavedPoint>} */
+         const saved = new Map(JSON.parse(localStorage.getItem(key) || '[]'))
+         for (const n of graph.list) {
+           const p = saved.get(n.key)
+@@ -187,6 +219,10 @@ export function coordinates(base, id) {
+       return pos
+     },
+     // Un errore di scrittura viene lasciato risalire al chiamante, che lo segnala all’autore.
++    /**
++     * @param {Draft[]} nodes
++     * @param {Positions} pos
++     */
+     save(nodes, pos) {
+       const pairs = points(nodes, pos)
+       localStorage.setItem(key, JSON.stringify(pairs))
+@@ -196,6 +232,11 @@ export function coordinates(base, id) {
+ 
+ // exportMap produce il JSON della mappa. Viaggiano titolo, autore, chiavi, coordinate e stili. Per
+ // il testo e le scelte occorre anche il corrispondente .magebook.
++/**
++ * @param {Graph} graph
++ * @param {Positions} pos
++ * @param {Book} meta
++ */
+ export function exportMap(graph, pos, meta) {
+   return JSON.stringify(
+     { format: 'magebook.graph.2', title: meta.title, author: meta.author, points: points(graph.list, pos) },
+@@ -206,6 +247,12 @@ export function exportMap(graph, pos, meta) {
+ // importMap verifica la compatibilità prima di proporre la nuova disposizione. Due revisioni
+ // omonime con le stesse chiavi possono superare il controllo. Usare il file della stessa
+ // revisione.
++/**
++ * @param {Graph} graph
++ * @param {Positions} pos
++ * @param {Book} meta
++ * @param {string} src
++ */
+ export function importMap(graph, pos, meta, src) {
+   const data = JSON.parse(src)
+   if (
+@@ -218,6 +265,7 @@ export function importMap(graph, pos, meta, src) {
+     throw Error('Mappa incompatibile per titolo, autore o numero di nodi.')
+   // Una Map contiene una sola voce per chiave. Se due punti hanno la stessa chiave, la sua
+   // dimensione sarà inferiore al numero di capitoli.
++  /** @type {Map<string, SavedPoint>} */
+   const lookup = new Map(data.points)
+   if (lookup.size !== graph.byKey.size || lookup.size !== graph.list.length)
+     throw Error('Chiavi non univoche.')
+@@ -238,6 +286,10 @@ export function importMap(graph, pos, meta, src) {
+ }
+ // reposition ridispone i nodi mobili attorno a quelli fissati. La preferenza pin riguarda la
+ // geometria. Il marcatore fixed del libro protegge invece il numero.
++/**
++ * @param {Graph} graph
++ * @param {Positions} pos
++ */
+ export function reposition(graph, pos) {
+   const next = { ...pos },
+     auto = arrange(graph)
+diff --git a/src/plugins/graph-studio/src/model.mjs b/src/plugins/graph-studio/src/model.mjs
+index 65c34e5..12e3c7d 100644
+--- a/src/plugins/graph-studio/src/model.mjs
++++ b/src/plugins/graph-studio/src/model.mjs
+@@ -3,23 +3,40 @@
+ // setChoice. Per inviare la bozza a Magebook segui plan → encode → chunk.
+ // Qui si trasformano stringhe e dati. La scrittura in CodeMirror avviene in host.js.
+ import { classify, withoutNotes } from './analysis.mjs'
++/** @typedef {import('./graph').Book} Book */
++/** @typedef {import('./graph').Draft} Draft */
++/** @typedef {import('./graph').Token} Token */
++/** @typedef {import('./graph').Scene} Scene */
++/** @typedef {import('./graph').Edge} Edge */
++/** @typedef {import('./graph').Issue} Issue */
++/** @typedef {import('./graph').Change} Change */
++
+ // Le due espressioni regolari riconoscono sia ![flag-final] sia ![][flag-final]. La prima
+ // identifica le righe speciali. La seconda estrae il nome del contrassegno, per esempio final.
+ const flagLine = /!\[(?:\]\[)?flag-/
+ const marker = /!\[(?:\]\[)?flag-([^\]]+)\]/g
+ // Un progetto con i marcatori di rientro di Studio richiede la sola lettura. Il controllo si
+ // ripete anche sulla bozza ricostruita, perché l’autore può digitare sintassi nel testo libero.
++/** @param {string} text */
+ export const isProtected = (text) => /^(?:\s*studioBridge\s*:)|!\[(?:\]\[)?flag-gbs25-/im.test(text)
+ // Le chiavi sono stringhe. Per il rimescolamento sono numeriche solo "1", "2", "10" e simili.
+ // "02", "0" e "Regole" restano distinte. Così una chiave lunga conserva tutte le cifre.
++/** @param {string} key */
+ export const numeric = (key) => /^[1-9]\d*$/.test(key)
+ // Prima di leggere i contrassegni nascondiamo il contenuto delle note. Le righe di gruppo o di
+ // marcatura vengono saltate durante la ricerca delle scelte.
++/** @param {string} body */
+ export const flagsOf = (body) => [...withoutNotes(body).matchAll(marker)].map((m) => m[1].trim())
++/** @param {string} line */
+ const special = (line) => flagLine.test(line) || line.includes('[group]:<> ("')
+ 
+ // splitBook riceve il sorgente completo e l’indice già calcolato da Magebook. Restituisce la base
+ // per i successivi confronti e un nodo per ogni capitolo, comprese le sezioni con nome.
++/**
++ * @param {string} text
++ * @param {import('./graph').Index} index
++ * @returns {Book}
++ */
+ export function splitBook(text, index) {
+   // lines.textStart indica la riga dell’intestazione. lines.start potrebbe comprendere righe vuote
+   // precedenti. lineStarts converte il numero della riga in una posizione nel testo.
+@@ -34,7 +51,7 @@ export function splitBook(text, index) {
+     const cut = raw.indexOf('\n')
+     const header = cut < 0 ? raw : raw.slice(0, cut)
+     const rest = raw.slice(header.length)
+-    const tail = rest.match(/\n*$/)[0]
++    const tail = rest.match(/\n*$/)?.[0] ?? ''
+     const body = rest.slice(1, rest.length - tail.length)
+     // uid è l’identità interna assegnata all’apertura. key è la chiave del libro. Dopo un
+     // rimescolamento la scena Lago può diventare §7 e mantenere il suo uid. Una nuova apertura
+@@ -71,6 +88,7 @@ export function splitBook(text, index) {
+ // chunk ricompone un solo blocco. Se titolo e chiave coincidono con gli originali, riusa
+ // l’intestazione esatta, spazi compresi. Altrimenti genera la forma con titolo oppure la sola
+ // chiave.
++/** @param {Draft} n */
+ export function chunk(n) {
+   const head =
+     n.key === n.originalKey && n.title === n.originalTitle
+@@ -80,6 +98,10 @@ export function chunk(n) {
+ }
+ // encode unisce il frontespizio ai nodi nell’ordine della bozza. Aggiunge un separatore quando il
+ // pezzo precedente finisce senza a capo, per evitare di incollare due intestazioni.
++/**
++ * @param {Book} base
++ * @param {Draft[]} nodes
++ */
+ export function encode(base, nodes) {
+   let out = base.prefix
+   for (const n of nodes) {
+@@ -91,6 +113,11 @@ export function encode(base, nodes) {
+ // fresh cerca il primo numero positivo libero. Riserva anche le destinazioni citate nel testo. Se
+ // esistono §1, §2, §3 e un rinvio rotto a §4, il nuovo nodo indipendente sarà §5. Per riparare §4
+ // si usa invece missing in Workspace.svelte.
++/**
++ * @param {Draft[]} nodes
++ * @param {number} uid
++ * @returns {Draft}
++ */
+ export function fresh(nodes, uid) {
+   // Qui tokens usa il suo valore predefinito per i rinvii brevi. La scelta prudenziale può
+   // riservare anche un numero tra parentesi quadre in un libro che li disabilita.
+@@ -104,7 +131,9 @@ export function fresh(nodes, uid) {
+ // end 15 escluso. targetAt 13 indica la cifra 4 da sostituire.
+ // Le posizioni usano unità UTF-16 come slice di JavaScript e CodeMirror. Una singola emoji può
+ // occupare due unità. Contare i simboli visibili darebbe posizioni errate.
++/** @param {string} body */
+ export function tokens(body, short = true, nativeIndex = false) {
++  /** @type {Token[]} */
+   const out = []
+   let pos = 0
+   // Nel grafo nascondiamo le note conservandone l’ingombro. Con nativeIndex attivo replichiamo la
+@@ -114,11 +143,16 @@ export function tokens(body, short = true, nativeIndex = false) {
+       // collect applica una ricerca alla riga. m[0] è la corrispondenza completa. Nella forma
+       // estesa m[1] contiene il testo cliccabile e m[2] la destinazione. Nella forma breve m[1] è
+       // già la destinazione.
++      /**
++       * @param {RegExp} rx
++       * @param {boolean} long
++       */
+       function collect(rx, long) {
+         for (const m of line.matchAll(rx)) {
+           const value = long ? m[2] : m[1]
+           // m.index parte da zero a ogni riga. Sommando pos otteniamo la posizione nel corpo del
+           // paragrafo, distinta dalla posizione di quel paragrafo nell’intero libro.
++          if (m.index === undefined) throw Error('Posizione del rinvio non disponibile.')
+           const key = value.trim(),
+             start = pos + m.index
+           // Nella forma estesa cerchiamo # dopo l’etichetta, che potrebbe contenerne uno. Il
+@@ -156,6 +190,11 @@ export function tokens(body, short = true, nativeIndex = false) {
+ // formatChoice genera un nuovo rinvio. Con etichetta vuota produce [4] se ammesso oppure [](#4).
+ // Quest’ultima forma consente a Magebook di mostrare il nome della destinazione senza congelare
+ // nel testo un numero che potrebbe cambiare.
++/**
++ * @param {string} key
++ * @param {string} label
++ * @param {boolean} short
++ */
+ export function formatChoice(key, label, short) {
+   if (!key || /[\r\n()\[\]]/.test(key) || /[\r\n\[\]]/.test(label))
+     throw Error('Verifica la destinazione ed evita parentesi quadre o a capo nella scelta.')
+@@ -163,6 +202,12 @@ export function formatChoice(key, label, short) {
+ }
+ // setChoice lavora sul corpo di un solo paragrafo. Se t manca, aggiunge una scelta. Se key è null,
+ // elimina il rinvio selezionato. Negli altri casi lo modifica e restituisce il nuovo testo.
++/**
++ * @param {string} body
++ * @param {Token|null} t
++ * @param {string|null} key
++ * @param {string} label
++ */
+ export function setChoice(body, t, key, label, short = true) {
+   // Prima di usare le posizioni memorizzate verifichiamo la porzione originale. Una scelta
+   // spostata da una modifica successiva richiede una nuova selezione.
+@@ -181,6 +226,10 @@ export function setChoice(body, t, key, label, short = true) {
+ }
+ // toggle attiva o disattiva uno dei tre marcatori di sistema. Se manca lo inserisce su una riga
+ // dedicata. Se esiste elimina solo righe autonome riconoscibili, proteggendo le note.
++/**
++ * @param {string} body
++ * @param {string} flag
++ */
+ export function toggle(body, flag) {
+   if (!['final', 'death', 'fixed'].includes(flag)) throw Error('Marcatore sconosciuto.')
+   if (!flagsOf(body).includes(flag)) return '![][flag-' + flag + ']' + (body ? '\n' + body : '')
+@@ -198,11 +247,19 @@ export function toggle(body, flag) {
+ // inspect ricostruisce l’indice usato dalla mappa a ogni variazione della bozza. errors impedisce
+ // di applicare il testo, warnings contiene situazioni da valutare. Ogni voce abbina uid e
+ // messaggio per poter tornare al nodo.
++/**
++ * @param {Draft[]} nodes
++ * @param {boolean} short
++ */
+ export function inspect(nodes, short) {
+-  const byKey = new Map(),
+-    errors = [],
+-    warnings = [],
+-    edges = new Map()
++  /** @type {Map<string, Scene>} */
++  const byKey = new Map()
++  /** @type {Issue[]} */
++  const errors = []
++  /** @type {Issue[]} */
++  const warnings = []
++  /** @type {Map<string, Edge>} */
++  const edges = new Map()
+   // Primo passaggio. Per ciascun nodo estraiamo i dati dal corpo aggiornato. Riempiamo byKey prima
+   // di risolvere i rinvii, perché una destinazione può comparire più avanti nel libro.
+   const list = nodes.map((n) => {
+@@ -234,20 +291,23 @@ export function inspect(nodes, short) {
+         .at(-1)
+         ?.match(/\[group\]:<> \("(.*)"\)/)?.[1] || ''
+     // ...n copia i campi della bozza su un nuovo oggetto. incoming si riempirà nel secondo
+-    // passaggio. classify completerà le informazioni e sostituirà il riepilogo preliminare.
++    // passaggio. classify calcola una volta sola ruolo, raggiungibilità e riepilogo.
++    /** @type {Scene} */
+     const item = {
+       ...n,
+       group,
+       flags: f,
+       links,
+       incoming: [],
+-      summary: n.body
+-        .split('\n')
+-        .filter((s) => !special(s) && !s.trim().startsWith(String.fromCharCode(96)))
+-        .join(' ')
+-        .replace(/[*_#]/g, '')
+-        .trim()
+-        .slice(0, 110),
++      fromStart: false,
++      canEnd: false,
++      parents: 0,
++      children: 0,
++      kind: 'Passaggio',
++      prose: '',
++      summary: '',
++      words: 0,
++      characters: 0,
+     }
+     // Due capitoli con la stessa chiave rendono ambigua una destinazione. Anche una nuova
+     // intestazione incollata nel corpo può cambiare il numero di nodi che Magebook vedrà.
+@@ -284,8 +344,9 @@ export function inspect(nodes, short) {
+       // dalla biglietteria alla lettera. Si disegna una freccia con ×2 e si registrano due
+       // ingressi.
+       const id = a.uid + '-' + b.uid
+-      if (!edges.has(id)) edges.set(id, { id, a: a.uid, b: b.uid, links: [] })
+-      edges.get(id).links.push(t)
++      const edge = edges.get(id)
++      if (edge) edge.links.push(t)
++      else edges.set(id, { id, a: a.uid, b: b.uid, links: [t] })
+       b.incoming.push({ from: a.uid, key: a.key, t })
+     }
+   // Un nodo senza ingressi si individua subito. Per scoprire un ciclo scollegato dall’inizio serve
+@@ -293,10 +354,22 @@ export function inspect(nodes, short) {
+   for (const n of list)
+     if (!n.incoming.length && n.key !== '1' && numeric(n.key))
+       warnings.push([n.uid, '§' + n.key + ' · Senza ingressi'])
+-  return classify({ list, byKey, errors, warnings, edges: [...edges.values()], choices })
++  return classify({
++    list,
++    byKey,
++    byId: new Map(list.map((n) => [n.uid, n])),
++    errors,
++    warnings,
++    edges: [...edges.values()],
++    choices,
++  })
+ }
+ // shuffle riassegna i numeri e aggiorna le destinazioni. Restituisce una bozza nuova. La funzione
+ // random può essere fornita dal test per ottenere sempre la stessa sequenza.
++/**
++ * @param {Draft[]} nodes
++ * @param {boolean} short
++ */
+ export function shuffle(nodes, short, random = Math.random) {
+   const info = inspect(nodes, short)
+   if (info.errors.length) throw Error(info.errors[0][1])
+@@ -313,7 +386,7 @@ export function shuffle(nodes, short, random = Math.random) {
+   }
+   // Se il caso ha lasciato ogni elemento al suo posto, ruotiamo la lista di uno. La permutazione
+   // finale quindi esclude l’identità.
+-  if (pool.every((n, i) => n === slots[i])) pool.push(pool.shift())
++  if (pool.every((n, i) => n === slots[i])) pool.push(...pool.splice(0, 1))
+   // map associa vecchia chiave e nuova chiave. Se Lago passa da §2 a §7, ogni scelta verso "2"
+   // dovrà ora puntare a "7". src ritrova il contenuto iniziale tramite l’uid.
+   const map = new Map(pool.map((n, i) => [n.key, slots[i].key]))
+@@ -323,6 +396,7 @@ export function shuffle(nodes, short, random = Math.random) {
+     // Anche un paragrafo fisso può rinviare a una scena che si sposta. Per questo la riscrittura
+     // dei collegamenti riguarda tutti i nodi.
+     const old = map.has(n.key) ? src.get(pool[i++].uid) : n
++    if (!old) throw Error('Nodo assente durante il rimescolamento.')
+     let body = old.body
+     // Procediamo dall’ultimo rinvio al primo. Sostituire 9 con 104 allunga la riga di due
+     // posizioni. Le scelte più a sinistra conservano ancora le vecchie coordinate. Vale anche per
+@@ -338,8 +412,13 @@ export function shuffle(nodes, short, random = Math.random) {
+ }
+ // differences alimenta il confronto visivo. Per ogni uid prima e dopo significano modifica, solo
+ // prima significa eliminazione, solo dopo significa creazione.
++/**
++ * @param {Book} base
++ * @param {Draft[]} nodes
++ */
+ export function differences(base, nodes) {
+   const now = new Map(nodes.map((n) => [n.uid, n]))
++  /** @type {{ before?: Draft, after?: Draft }[]} */
+   const delta = []
+   for (const n of base.nodes) {
+     const v = now.get(n.uid)
+@@ -353,6 +432,11 @@ export function differences(base, nodes) {
+ }
+ // plan prepara ciò che CodeMirror dovrà applicare. Restituisce il testo completo atteso e un
+ // elenco di modifiche. Tutte le posizioni from e to fanno riferimento al documento iniziale.
++/**
++ * @param {Book} base
++ * @param {Draft[]} nodes
++ * @param {typeof import('../../../javascript/book-utils').indexBook} indexBook
++ */
+ export function plan(base, nodes, indexBook) {
+   // Prima controlliamo sia il progetto di partenza sia la bozza. Un libro vuoto appena aperto può
+   // restare vuoto, mentre cancellare l’ultimo contenuto richiede un intervento dell’autore.
+@@ -384,11 +468,16 @@ export function plan(base, nodes, indexBook) {
+   }
+   // a indica da dove resta da confrontare il testo originale, b la posizione equivalente nel testo
+   // nuovo. Dopo un inserimento i due valori possono essere diversi.
++  /** @type {Change[]} */
+   const changes = []
+   let a = 0,
+     b = 0
+   // gap confronta i tratti tra due blocchi rimasti identici. Se il vecchio intervallo è vuoto si
+   // tratta di un inserimento. Se insert è vuoto è una cancellazione. to è escluso.
++  /**
++   * @param {number} endA
++   * @param {number} endB
++   */
+   function gap(endA, endB) {
+     const insert = text.slice(b, endB)
+     if (base.text.slice(a, endA) !== insert) changes.push({ from: a, to: endA, insert })
+@@ -398,7 +487,7 @@ export function plan(base, nodes, indexBook) {
+   // dopo un riordino.
+   for (const [i, n] of nodes.entries()) {
+     const p = parsed.nodes[i]
+-    if (n.raw === p.raw && n.start >= a) {
++    if (n.raw === p.raw && n.start !== undefined && n.start >= a) {
+       gap(n.start, p.start)
+       a = n.start + n.raw.length
+       b = p.start + p.raw.length
+diff --git a/src/plugins/graph-studio/src/mount.js b/src/plugins/graph-studio/src/mount.js
+index 996e7f1..a5f66e1 100644
+--- a/src/plugins/graph-studio/src/mount.js
++++ b/src/plugins/graph-studio/src/mount.js
+@@ -7,6 +7,10 @@ import { connect } from './host.js'
+ 
+ // host viene dal pannello e contiene il libro e l’editor. done è la funzione da richiamare alla
+ // fine. connect prepara i controlli sulla sessione prima di mostrare la bozza.
++/**
++ * @param {import('./graph').Host} host
++ * @param {(applied: boolean) => void} done
++ */
+ export function openGraph(host, done) {
+   const bridge = connect(host)
+   // Il dialog nativo copre la finestra. showModal, chiamato più sotto, rende temporaneamente
+@@ -24,6 +28,7 @@ export function openGraph(host, done) {
+   const css = document.createElement('style')
+   css.textContent = style
+   target.append(css)
++  /** @type {Workspace} */
+   let app
+   // Per chiudere liberiamo prima il componente Svelte con i suoi eventi, poi il dialog e il suo
+   // elemento HTML. La stessa pulizia serve se l’apertura fallisce a metà.
+@@ -34,6 +39,7 @@ export function openGraph(host, done) {
+   }
+   // finish riceve true dopo l’applicazione al libro, false all’uscita senza applicare. Restituisce
+   // la tastiera a CodeMirror, così Ctrl+Z agisce sul testo dell’editor principale.
++  /** @param {boolean} applied */
+   function finish(applied) {
+     destroy()
+     done(applied)
+@@ -45,10 +51,16 @@ export function openGraph(host, done) {
+     document.body.append(dialog)
+     dialog.showModal()
+     app = new Workspace({ target, props: { bridge, finish } })
+-    // La tastiera del grafo ha comandi propri. Fermare la propagazione evita di invocare anche le
+-    // scorciatoie della pagina. Esc genera cancel. Spetta a dismiss decidere se chiudere un
+-    // pannello, terminare una prova o chiedere se scartare la bozza.
+-    dialog.addEventListener('keydown', (e) => e.stopPropagation())
++    // Gestiamo Esc durante la pressione del tasto. Dopo più pressioni il browser può chiudere
++    // il dialogo anche se si annulla l’evento cancel, lasciando la bozza fuori portata.
++    // Una pressione chiude il pannello corrente oppure chiede cosa fare delle modifiche.
++    dialog.addEventListener('keydown', (event) => {
++      event.stopPropagation()
++      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
++      event.preventDefault()
++      if (!event.repeat) app.dismiss()
++    })
++    // Manteniamo il percorso nativo per le richieste di chiusura inviate senza tastiera.
+     dialog.addEventListener('cancel', (e) => {
+       e.preventDefault()
+       app.dismiss()
+diff --git a/src/plugins/graph-studio/src/screen.css b/src/plugins/graph-studio/src/screen.css
+index db2d38d..f6f8085 100644
+--- a/src/plugins/graph-studio/src/screen.css
++++ b/src/plugins/graph-studio/src/screen.css
+@@ -1202,3 +1202,10 @@ input[hidden] {
+     padding: 6px 9px;
+   }
+ }
++
++/* Il passaggio con Tab deve essere visibile anche sui tratti SVG trasparenti. */
++.target-line:focus-visible + .arc,
++.mini rect:focus-visible {
++  stroke: #913700 !important;
++  stroke-width: 6;
++}

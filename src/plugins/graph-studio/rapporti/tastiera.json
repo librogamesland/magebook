@@ -1,0 +1,20 @@
+{
+  "chromium": {
+    "versione": "158.0.8127.0",
+    "proprieta": true,
+    "freccia": true,
+    "minimappa": true,
+    "testoInvariato": true,
+    "errori": [],
+    "richiesteEsterneBloccate": []
+  },
+  "firefox": {
+    "versione": "153.0",
+    "proprieta": true,
+    "freccia": true,
+    "minimappa": true,
+    "testoInvariato": true,
+    "errori": [],
+    "richiesteEsterneBloccate": []
+  }
+}

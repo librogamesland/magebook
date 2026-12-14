@@ -1,0 +1,20 @@
+# Il faro delle due maree
+author: Banco di prova
+
+### Regole
+Una notte per scegliere dove attraccare.
+
+### Il molo {#1}
+![][flag-fixed]
+[group]:<> ("Costa")
+`NOTA_DI_OFFICINA_25`
+[Accendi la luce](#2)
+Scendi le scale → [3]
+
+### Luce {#2}
+![][flag-final]
+La barca rientra in porto.
+
+### Scogliera {#3}
+![][flag-death]
+Il sentiero sparisce sotto la marea.
