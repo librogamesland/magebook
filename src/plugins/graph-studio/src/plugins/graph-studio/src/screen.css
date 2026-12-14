@@ -1,0 +1,1211 @@
+/* 09 · Come leggere gli stili del grafo
+   Il foglio viene inserito da mount.js dentro lo Shadow DOM. :host indica l’elemento che lo
+   contiene. Le variabili definite qui permettono di mantenere coerenti colori del testo, superfici
+   e comandi. */
+:host {
+  color-scheme: light;
+  --green: #00675e;
+  --ink: #193741;
+  --rule: #d6e0df;
+  --paper: #fcfdfc;
+  --mute: #536c74;
+  --pale: #e4f3ef;
+}
+/* Con border-box larghezza e altezza includono il bordo e la spaziatura interna. Questo mantiene
+   le dimensioni delle schede coerenti con W e H in layout.mjs. */
+* {
+  box-sizing: border-box;
+}
+/* La finestra occupa l’altezza disponibile. L’intestazione rimane in alto e la zona di lavoro usa
+   lo spazio residuo. dvh segue la dimensione visibile del browser. */
+.studio {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    14px/1.48 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  text-align: left;
+}
+h1,
+h2,
+p,
+pre {
+  margin: 0;
+}
+p {
+  margin: 12px 0;
+}
+h2 {
+  font-size: 16px;
+  line-height: 1.35;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+}
+button {
+  border: 1px solid var(--rule);
+  background: white;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+button:hover:not(:disabled) {
+  background: var(--pale);
+  border-color: #76b3a5;
+}
+/* Un comando disabilitato rimane riconoscibile. Il contorno di focus segnala il controllo attivo a
+   chi si sposta con Tab. */
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button:focus-visible,
+input:focus,
+textarea:focus,
+select:focus,
+summary:focus-visible {
+  outline: 2px solid #21aa95;
+  outline-offset: 1px;
+}
+button.deep {
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
+}
+button.deep:hover:not(:disabled) {
+  background: #004e49;
+  border-color: #004e49;
+}
+.square {
+  font-size: 21px;
+  padding: 0;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+header,
+.row,
+.chips,
+.tools,
+.actions,
+.choice,
+.ct,
+footer,
+.zoombar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* L’intestazione raccoglie identità del libro, stato e comandi principali. Il titolo lungo può
+   restringersi per mantenere accessibili i pulsanti. */
+header {
+  height: 74px;
+  padding: 12px 21px;
+  background: #112f38;
+  color: white;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.mark {
+  color: #8fdfc9;
+  border: 1px solid #477178;
+  border-radius: 11px;
+  width: 43px;
+  display: grid;
+  place-items: center;
+  height: 43px;
+}
+small {
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1.5px;
+  color: var(--green);
+}
+.book {
+  min-width: 0;
+  flex: 1;
+}
+.book small {
+  color: #9edbce;
+}
+h1 {
+  font:
+    600 22px/1.35 Georgia,
+    serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ghost {
+  color: #f3f9f8;
+  background: transparent;
+  border-color: #527078;
+}
+header .ghost:hover:not(:disabled) {
+  background: #2a525a;
+}
+header .primary {
+  background: #a4efd5;
+  color: #103a39;
+  border-color: transparent;
+  padding: 10px 15px;
+}
+/* Stato del manoscritto. La variante changed distingue visivamente le modifiche ancora da
+   applicare. */
+.status {
+  color: #c1dfdb;
+  font-size: 12px;
+  margin: 0 10px;
+}
+.status::before {
+  content: '●';
+  color: #72dbc2;
+  margin-right: 6px;
+}
+.status.changed,
+.changed::before {
+  color: #ffcf80;
+}
+.banner {
+  background: #fff0d4;
+  color: #78410f;
+  padding: 9px 20px;
+  font-size: 13px;
+}
+/* La colonna sinistra prende lo spazio disponibile. clamp limita la larghezza della colonna destra
+   tra 322 e 445 pixel. Il pannello scorre separatamente. */
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(322px, 28vw, 445px);
+}
+aside {
+  padding: 21px 22px 40px;
+  overflow: auto;
+  border-left: 1px solid var(--rule);
+  scrollbar-width: thin;
+}
+.row,
+.ct,
+footer {
+  justify-content: space-between;
+}
+.heading strong {
+  font:
+    600 21px Georgia,
+    serif;
+  background: var(--pale);
+  color: var(--green);
+  padding: 4px 11px;
+  border-radius: 8px;
+  max-width: 70%;
+  overflow-wrap: anywhere;
+}
+label {
+  display: block;
+  font-weight: 650;
+  font-size: 13px;
+  margin: 15px 0 7px;
+}
+input,
+textarea,
+select {
+  display: block;
+  background: white;
+  width: 100%;
+  margin-top: 5px;
+  border: 1px solid #c8d6d7;
+  border-radius: 7px;
+  padding: 9px 11px;
+  font-size: 14px;
+  font-weight: 400;
+}
+/* Dimensione del campo del sorgente. L’autore può trascinarne il bordo verticale. Il carattere con
+   grazie distingue la prosa dalle etichette dell’interfaccia. */
+textarea {
+  resize: vertical;
+  min-height: 110px;
+  height: clamp(153px, 27vh, 460px);
+  font:
+    16px/1.53 Georgia,
+    serif;
+  padding: 12px;
+  tab-size: 2;
+}
+.sub {
+  font-size: 11px;
+  color: var(--mute);
+  font-weight: 500;
+  float: right;
+}
+/* I piccoli pulsanti dei marcatori si distribuiscono su più righe. La spunta accompagna il colore
+   per segnalare uno stato attivo. */
+.chips {
+  gap: 6px;
+  margin: 10px 0;
+  flex-wrap: wrap;
+}
+.chips button,
+.middle button,
+.jump {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--green);
+}
+.chips .active {
+  background: var(--pale);
+  border-color: #77b2a1;
+}
+.chips .active:before {
+  content: '✓ ';
+}
+.middle {
+  margin-top: 21px;
+  margin-bottom: 9px;
+}
+.choice {
+  padding: 7px 0;
+  border-bottom: 1px solid #e1e9e7;
+}
+.choose {
+  font-size: 13px;
+  border: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 7px;
+  line-height: 1.45;
+  flex: 1;
+}
+.choose:disabled {
+  opacity: 1;
+}
+.jump {
+  flex-shrink: 0;
+  max-width: 42%;
+  overflow-wrap: anywhere;
+}
+.muted {
+  color: var(--mute);
+  font-size: 13px;
+}
+.danger,
+.bad {
+  color: #9c312b;
+  background: #ffefeb;
+  border-color: #f6cbbe;
+}
+button.danger:hover:not(:disabled) {
+  background: #ffdcd6;
+  border-color: #cb8d81;
+}
+/* L’eliminazione è separata dai comandi più frequenti. Gli avvisi usano una tinta diversa dagli
+   errori. */
+#remove {
+  margin-top: 20px;
+  font-size: 12px;
+  background: transparent;
+}
+.warn {
+  color: #81490f;
+  background: #fff2d6;
+  border-color: #ead6b1;
+}
+/* Mappa in tre righe. In alto gli strumenti, al centro il piano di lavoro, in fondo i conteggi. La
+   riga centrale può ridursi senza allargare la pagina. */
+.map {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+}
+.tools {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rule);
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.tools button {
+  min-height: 36px;
+}
+.find {
+  flex: 1;
+  position: relative;
+  min-width: 132px;
+}
+.find input {
+  margin: 0;
+  font-size: 13px;
+  padding: 7px 12px;
+}
+/* I risultati di ricerca si sovrappongono alla mappa e scorrono al proprio interno. Aprirli non
+   sposta le schede. */
+.results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  max-height: 46vh;
+  overflow: auto;
+  background: white;
+  width: min(410px, 70vw);
+  padding: 7px;
+  border-radius: 8px;
+  box-shadow: 0 5px 25px #0f343832;
+  z-index: 5;
+}
+.results button {
+  display: block;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  border: none;
+  font-weight: 400;
+}
+.results b {
+  color: var(--green);
+  margin-right: 8px;
+}
+/* La superficie ritaglia ciò che esce dai bordi. La griglia a punti segue tx, ty e zoom impostati
+   da Workspace. touch-action lascia al programma la gestione dei gesti sul piano. */
+.board {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  background-color: #eff4f2;
+  background-image: radial-gradient(#bacdc9 1px, transparent 1px);
+  cursor: grab;
+  outline: none;
+}
+.board.grabbing,
+.grabbing * {
+  cursor: grabbing;
+}
+/* Origine delle trasformazioni nell’angolo superiore sinistro. Cambiarla richiederebbe di
+   aggiornare anche i calcoli di world e scale. */
+.world {
+  position: absolute;
+  transform-origin: 0 0;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+/* Il piccolo contenitore SVG lascia visibili le curve oltre i suoi bordi. Le regole più avanti
+   separano la curva visibile dalla superficie che intercetta il clic. */
+.arcs {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.arc {
+  fill: none;
+  stroke: #879ea6;
+  stroke-width: 1.7;
+  pointer-events: stroke;
+}
+.arc.out {
+  stroke: #00776c;
+  stroke-width: 2.7;
+}
+.arc.inbound {
+  stroke: #b36a2d;
+  stroke-width: 2.6;
+}
+.node {
+  position: absolute;
+  --accent: #537887;
+  cursor: grab;
+}
+.node.endnode {
+  --accent: #338053;
+}
+.node.death {
+  --accent: #b75240;
+}
+.node.orphan {
+  --accent: #bf7b2c;
+}
+/* Il rettangolo copre tutta la scheda. I diversi stati visivi aiutano a distinguere la selezione
+   dalla possibile destinazione di una freccia che si sta creando. */
+.card {
+  width: 100%;
+  height: 100%;
+  padding: 10px 14px;
+  cursor: inherit;
+  box-shadow: 0 3px 7px #18323810;
+  border: 1px solid #b6c8c8;
+  border-top: 4px solid var(--accent);
+  border-radius: 11px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.node .card:hover {
+  background: #feffff;
+  border-color: var(--accent);
+}
+.node.chosen .card,
+.node.hot .card {
+  border-color: var(--green);
+  box-shadow:
+    0 0 0 2px var(--green),
+    0 0 0 6px #2bad9723,
+    0 6px 14px #18323812;
+  background: #f9fffd;
+}
+.node.hot .card {
+  background: #c9f8e9;
+}
+.ct {
+  color: var(--accent);
+  width: 100%;
+  font-size: 11px;
+}
+.ct b {
+  font-size: 15px;
+  max-width: 80%;
+  color: var(--ink);
+}
+.ct > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.excerpt {
+  font:
+    600 15.5px/1.18 Georgia,
+    serif;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.meta {
+  color: var(--mute);
+  font-weight: 500;
+  font-size: 11px;
+}
+/* Il centro del pulsante + coincide con il punto di partenza della curva, al centro del bordo
+   inferiore. */
+.port {
+  position: absolute;
+  background: var(--green);
+  color: white;
+  bottom: -11px;
+  left: calc(50% - 11px);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid white;
+  padding: 0;
+  line-height: 16px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.port:hover:not(:disabled) {
+  background: #0b9080;
+  border-color: white;
+  transform: scale(1.25);
+}
+.empty {
+  position: absolute;
+  inset: 44% 15% auto;
+  text-align: center;
+  pointer-events: none;
+}
+/* Gli strumenti di zoom sono sovrapposti all’area di lavoro. Restano fermi mentre il piano
+   sottostante si sposta. */
+.zoombar {
+  position: absolute;
+  left: 16px;
+  bottom: 51px;
+  gap: 2px;
+  border-radius: 10px;
+  box-shadow: 0 2px 12px #163a411f;
+  background: white;
+  padding: 3px;
+  font-size: 12px;
+}
+.zoombar button {
+  border: 0;
+  font-size: 12px;
+}
+.zoombar button:nth-of-type(-n + 2) {
+  font-size: 18px;
+  padding: 4px 11px;
+}
+.zoombar span {
+  width: 41px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+footer {
+  padding: 8px 16px;
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+  color: #516c72;
+  flex-wrap: wrap;
+}
+footer b {
+  color: var(--ink);
+}
+.legend {
+  font-weight: 650;
+  color: var(--green);
+}
+.legend em {
+  font-style: normal;
+  color: #a96024;
+}
+/* La finestra interna ha uno sfondo semitrasparente a schermo intero. Se il contenuto è alto
+   scorre la finestra, non il grafo dietro di essa. */
+.veil {
+  position: fixed;
+  inset: 0;
+  background: #0b273b69;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  z-index: 9;
+}
+.box {
+  width: min(490px, 96vw);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 21px 25px;
+  border-radius: 15px;
+  background: white;
+  box-shadow: 0 16px 75px #09242f33;
+  outline: 0;
+}
+.box.large {
+  width: min(860px, 96vw);
+}
+.box h2 {
+  font:
+    600 25px/1.28 Georgia,
+    serif;
+  margin: 12px 0 20px;
+}
+.actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+/* I comandi di conferma restano in vista mentre si legge un confronto lungo. */
+.sticky {
+  position: sticky;
+  bottom: -21px;
+  background: white;
+  padding: 14px 0;
+  border-top: 1px solid var(--rule);
+}
+details {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+}
+summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--green);
+}
+/* Revisione su due colonne. La seconda ha una tinta leggera per distinguere la bozza dal testo di
+   partenza. */
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.compare div {
+  background: #f3f5f4;
+  padding: 12px;
+  border-radius: 6px;
+}
+.compare div + div {
+  background: var(--pale);
+}
+pre,
+code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+}
+.issue {
+  width: 100%;
+  text-align: left;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+/* Il messaggio breve è visibile sopra le finestre. pointer-events disattivato evita che intercetti
+   i clic sottostanti. */
+.toast {
+  position: fixed;
+  bottom: 55px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: white;
+  border-radius: 9px;
+  padding: 12px 18px;
+  pointer-events: none;
+  z-index: 12;
+}
+/* Le regole dipendenti dalla larghezza riducono spaziature e informazioni accessorie quando
+   diminuisce lo spazio disponibile. */
+@media (max-width: 1050px) {
+  .status,
+  .legend {
+    display: none;
+  }
+  .tools {
+    gap: 5px;
+    padding: 9px;
+  }
+  .tools button {
+    padding: 7px;
+  }
+  .tools .square {
+    width: 30px;
+    font-size: 16px;
+  }
+  aside {
+    padding: 16px;
+  }
+}
+/* Sugli schermi stretti la mappa e il pannello del testo sono disposti uno sopra l’altro. Anche il
+   confronto passa a una colonna. */
+@media (max-width: 760px) {
+  header {
+    padding: 8px;
+    gap: 6px;
+    height: 60px;
+  }
+  .mark,
+  .book small {
+    display: none;
+  }
+  header button,
+  header .primary {
+    padding: 8px;
+    font-size: 12px;
+  }
+  h1 {
+    font-size: 17px;
+  }
+  main {
+    grid-template-columns: 1fr;
+    grid-template-rows: 55% 45%;
+  }
+  aside {
+    border-left: none;
+    border-top: 1px solid var(--rule);
+  }
+  .tools {
+    font-size: 11px;
+  }
+  .tools button {
+    min-height: 30px;
+  }
+  .find {
+    min-width: 90px;
+  }
+  footer {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .zoombar {
+    bottom: 38px;
+    left: 9px;
+  }
+  .compare {
+    grid-template-columns: 1fr;
+  }
+}
+
+.zoombar .active {
+  color: #fff;
+  background: var(--green);
+}
+#counts {
+  font-size: 12px;
+  padding: 1px 3px;
+  color: var(--mute);
+  font-weight: 400;
+  border: 0;
+  text-align: left;
+}
+#counts:hover {
+  color: var(--green);
+}
+@media (max-width: 450px) {
+  .zoombar button {
+    padding: 5px;
+  }
+  .zoombar {
+    gap: 0;
+    left: 4px;
+  }
+  #counts {
+    font-size: 10px;
+  }
+}
+
+/* Interazioni introdotte con le proprietà. Le regole seguenti prevalgono su quelle di base quando
+   hanno pari specificità e compaiono dopo nel foglio. */
+.arc,
+.arcs g {
+  pointer-events: none;
+}
+/* Il tratto trasparente largo 16 pixel rende selezionabile una linea sottile. Con il selettore +
+   si evidenzia la curva visibile immediatamente successiva nel codice SVG. */
+.target-line {
+  stroke: transparent;
+  stroke-width: 16px;
+  fill: none;
+  cursor: pointer;
+  pointer-events: stroke;
+}
+.target-line:hover + .arc {
+  stroke: #0758b3;
+  stroke-width: 4;
+}
+.arc.traced {
+  stroke: #db5409;
+  stroke-width: 4;
+}
+/* Il colore effettivo viene preparato da paint. color-mix schiarisce lo sfondo e lascia saturo il
+   bordo superiore della scheda. */
+.node .card,
+.node .card:hover,
+.node.chosen .card {
+  border-top-color: var(--paint);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--paint) 10%, white), white);
+}
+.node .card:hover {
+  border-color: var(--paint);
+}
+.node.hot .card {
+  background: #bcf6e0;
+}
+.node .ct,
+.node .ct b {
+  color: var(--paint);
+}
+.node .ct span {
+  font-weight: 700;
+}
+.node .meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+/* Il bordo tratteggiato segnala un nodo numerico fuori percorso, anche se il colore è stato scelto
+   manualmente. */
+.node.far .card {
+  border-left: 3px dashed #bb6916;
+}
+.node.playing,
+.node.playing .card {
+  cursor: pointer;
+}
+.node.playing.chosen .card {
+  box-shadow:
+    0 0 0 3px var(--paint),
+    0 0 0 9px #1c55b020;
+}
+.node.dim {
+  opacity: 0.55;
+}
+/* I tre punti delle proprietà appaiono al passaggio del puntatore o quando un controllo interno
+   riceve il focus. */
+.node .info-node {
+  position: absolute;
+  right: -11px;
+  top: -11px;
+  opacity: 0;
+  pointer-events: none;
+  background: #173d49;
+  color: white;
+  border: 2px solid white;
+  padding: 1px 5px 3px;
+  letter-spacing: 1px;
+  border-radius: 20px;
+  cursor: pointer;
+}
+.node:hover .info-node,
+.node:focus-within .info-node {
+  pointer-events: auto;
+  opacity: 1;
+}
+.roleline {
+  margin-top: 9px;
+  color: var(--mute);
+  font-size: 12px;
+}
+.roleline span {
+  font-weight: 700;
+}
+#props,
+.recover {
+  font-size: 12px;
+  background: var(--pale);
+  color: var(--green);
+}
+/* Il riepilogo usa coordinate relative alla finestra del browser. Rimane leggibile anche con un
+   forte ingrandimento o una forte riduzione della mappa. */
+.hovertip {
+  position: fixed;
+  z-index: 7;
+  pointer-events: none;
+  max-width: 94vw;
+  width: 285px;
+  padding: 16px 18px;
+  font-size: 12px;
+  background: #11343df5;
+  color: #d9f6ec;
+  border-radius: 11px;
+  box-shadow: 0 8px 26px #0e27372a;
+  overflow-wrap: anywhere;
+}
+.hovertip small,
+.hovertip em {
+  color: #adebdc;
+  letter-spacing: 0.3px;
+  display: block;
+  font-style: normal;
+}
+.hovertip b {
+  font:
+    600 19px/1.2 Georgia,
+    serif;
+  color: #fff;
+  display: block;
+  margin-top: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hovertip p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  margin: 9px 0;
+}
+/* La finestra proprietà presenta i dati del libro e quelli della mappa su due colonne di uguale
+   larghezza. Si riducono a una colonna nelle regole per i piccoli schermi. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+}
+.fields h3 {
+  font-size: 14px;
+  color: var(--green);
+  margin: 18px 0 8px;
+}
+.fields label {
+  margin: 9px 0 4px;
+}
+.fields input,
+.fields select {
+  padding: 7px 10px;
+  margin-top: 3px;
+}
+.fields p {
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+}
+.fields .tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+  cursor: pointer;
+}
+.tick input {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  accent-color: var(--green);
+  margin: 0;
+}
+input[hidden] {
+  display: none;
+}
+.summarybox {
+  border-radius: 8px;
+  background: #f3f6f7;
+  border-left: 5px solid var(--tone);
+  padding: 11px 15px;
+}
+.summarybox > b {
+  color: var(--tone);
+}
+.metrics {
+  display: flex;
+  gap: 5px 19px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  margin-top: 6px;
+  color: var(--mute);
+}
+.metrics b {
+  color: var(--ink);
+}
+/* Ogni pulsante riceve il colore del proprio campione dalla variabile CSS impostata dal
+   componente. Il bordo distingue l’opzione selezionata. */
+.swatches {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.swatches button {
+  font-size: 13px;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatches button:before {
+  content: '';
+  border-radius: 50%;
+  background: var(--swatch);
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.swatches button.checked {
+  background: #f1faf8;
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.synopsis,
+.story {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    16px/1.5 Georgia,
+    serif;
+  color: #274651;
+}
+.synopsis {
+  padding: 12px;
+  background: #f4f6f6;
+  border-radius: 7px;
+}
+.filter-button {
+  padding: 7px 12px;
+  font-size: 13px;
+  margin: 3px 0;
+}
+/* Il comando di rimozione filtro e la minimappa sono ancorati al riquadro di lavoro. Le regole
+   successive ne differenziano le posizioni. */
+.filter-reset,
+.mini {
+  position: absolute;
+  right: 16px;
+  bottom: 53px;
+  box-shadow: 0 2px 12px #163a411f;
+  background: white;
+  border-radius: 9px;
+  font-size: 12px;
+}
+.filter-reset {
+  left: 16px;
+  right: auto;
+  bottom: 102px;
+  color: var(--green);
+}
+.mini {
+  padding: 4px;
+  background: #ffffffec;
+  line-height: 0;
+}
+.mini rect {
+  cursor: pointer;
+}
+.story {
+  margin-bottom: 20px;
+}
+.playkey {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  font-size: 12px;
+  border-top: 1px solid var(--rule);
+  padding: 13px 0;
+}
+.playkey b {
+  color: #1c55b0;
+}
+.playkey em {
+  color: #bb4809;
+  font-style: normal;
+}
+.playkey span {
+  color: #08724b;
+}
+.playkey i {
+  color: #865214;
+  font-style: normal;
+}
+.path {
+  font-size: 12px;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.go-link,
+.endplay {
+  padding: 12px 14px;
+  background: var(--pale);
+  border-radius: 8px;
+  color: var(--green);
+}
+/* A larghezze inferiori riduciamo l’ingombro della minimappa e la spostiamo per mantenere visibili
+   i comandi di zoom. */
+@media (max-width: 950px) {
+  .mini {
+    bottom: 105px;
+    right: 8px;
+  }
+  .mini svg {
+    width: 110px;
+    height: 72px;
+  }
+  header {
+    gap: 7px;
+    padding: 8px;
+  }
+  .fields {
+    gap: 15px;
+  }
+}
+@media (max-width: 620px) {
+  .fields {
+    grid-template-columns: 1fr;
+  }
+  .box {
+    padding: 14px;
+  }
+  .sticky {
+    bottom: -14px;
+  }
+  .mini svg {
+    width: 78px;
+    height: 54px;
+  }
+  .mini {
+    bottom: 83px;
+  }
+  .filter-reset {
+    bottom: 82px;
+    left: 4px;
+  }
+  header {
+    height: auto;
+    flex-wrap: wrap;
+  }
+  .book {
+    min-width: 100px;
+  }
+  .tools {
+    padding: 5px;
+  }
+  .tools button {
+    padding: 5px;
+  }
+}
+.arc.custom {
+  stroke-width: 3;
+}
+.target-line:hover + .arc {
+  stroke-width: 4.5;
+  filter: drop-shadow(0 1px 3px #085da768);
+}
+.edge-style {
+  border-top: 1px solid var(--rule);
+  margin-top: 20px;
+  padding-top: 5px;
+}
+.edge-style h3 {
+  font-size: 14px;
+  color: var(--green);
+}
+.edge-style .tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Durante la prova una scheda può essere contemporaneamente origine e destinazione. Il doppio
+   colore rende visibili entrambe le relazioni. */
+.node.playing.both .card {
+  border-right: 6px solid #118258;
+  background: linear-gradient(115deg, #fff1dc 48%, #ddf8e9 49%);
+}
+.go-link.bad {
+  background: #fff0ec;
+  color: #982143;
+  opacity: 1;
+}
+.box p {
+  overflow-wrap: anywhere;
+}
+/* Su un portatile largo ma poco alto riduciamo gli spazi nella finestra delle proprietà per tenere
+   accessibili i pulsanti di conferma. */
+@media (min-width: 810px) and (max-height: 820px) {
+  .box.large {
+    max-height: 95dvh;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .box.large .sticky {
+    bottom: -12px;
+    margin-top: 12px;
+    padding: 10px 0;
+  }
+  .box.large h2 {
+    margin: 5px 0 12px;
+  }
+  .box.large .fields h3 {
+    margin-top: 12px;
+  }
+  .box.large .fields input,
+  .box.large .fields select {
+    padding: 6px 9px;
+  }
+}
+
+/* Il passaggio con Tab deve essere visibile anche sui tratti SVG trasparenti. */
+.target-line:focus-visible + .arc,
+.mini rect:focus-visible {
+  stroke: #913700 !important;
+  stroke-width: 6;
+}

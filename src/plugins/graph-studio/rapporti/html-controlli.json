@@ -1,0 +1,468 @@
+{
+  "chromium": {
+    "version": "158.0.8127.0",
+    "arrow": {
+      "passed": true,
+      "arrowStyle": [
+        "rgb(176, 45, 82)",
+        "8 5"
+      ],
+      "session": true,
+      "file": true,
+      "tracksDestinationAfterShuffle": true,
+      "errors": []
+    },
+    "bridge": {
+      "passed": true,
+      "readOnly": true,
+      "playAndStyleOnly": true,
+      "errors": []
+    },
+    "properties": {
+      "passed": true,
+      "hover": "§2 · Finale\nBosco\n\nIl sole.\n\n2 parole · 8 caratteri\nIngressi 1 · Uscite 0\nDal punto iniziale · verso un finale",
+      "nativeGroup": "Foresta",
+      "body": "![][flag-death]\n![][flag-fixed]\n![][flag-prova]\n![][flag-indizio]\n`Nota d’autore · Verificare [3] per la seconda stesura.`\n[group]:<> (\"Foresta\")\nIl sole.",
+      "reopened": true,
+      "undo": true,
+      "errors": []
+    },
+    "mapping": {
+      "passed": true,
+      "keyboard": true,
+      "mini": true,
+      "filter": true,
+      "pins": true,
+      "map": true,
+      "rejectOtherBook": true,
+      "manuscriptUnchanged": true,
+      "errors": []
+    },
+    "edge": {
+      "passed": true,
+      "mouse": true,
+      "twoChoices": true,
+      "redirectedOnlySecond": true,
+      "exactFile": true,
+      "errors": []
+    },
+    "play": {
+      "passed": true,
+      "twoEndings": true,
+      "back": true,
+      "restart": true,
+      "manuscriptUnchanged": true,
+      "errors": []
+    },
+    "rightdrag": {
+      "passed": true,
+      "drag": true,
+      "blankRightClick": true,
+      "onlyDraft": true,
+      "errors": []
+    },
+    "recovery": {
+      "passed": true,
+      "explicitRepair": true,
+      "errors": []
+    },
+    "matrix": {
+      "changes": [
+        {
+          "operation": "redirect",
+          "index": 1,
+          "target": "3",
+          "body": "[A](#2) [B](#3) [C](#3)",
+          "error": []
+        },
+        {
+          "operation": "redirect",
+          "index": 2,
+          "target": "2",
+          "body": "[A](#2) [B](#2) [C](#2)",
+          "error": []
+        },
+        {
+          "operation": "repeat_redirect",
+          "index": 1,
+          "target": "3",
+          "body": "[A](#2) [B](#3) [C](#3)",
+          "error": []
+        },
+        {
+          "operation": "label-only",
+          "index": 1,
+          "target": null,
+          "body": "[A](#2) [Nuovo](#2) [C](#3)",
+          "error": []
+        },
+        {
+          "operation": "remove",
+          "index": 1,
+          "target": null,
+          "body": "[A](#2)  [C](#3)",
+          "error": []
+        },
+        {
+          "operation": "text-field",
+          "index": 1,
+          "target": "3",
+          "body": "[A](#2) [B](#3) [C](#3)",
+          "error": []
+        }
+      ],
+      "unchanged": true,
+      "errors": []
+    },
+    "doubleundo": {
+      "applied": [
+        "applied",
+        "applied"
+      ],
+      "twoUndoAndTwoRedo": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "errors": []
+    },
+    "notes": {
+      "before": "`Fonte bibliografica [2]`\n[Esci](#3)",
+      "counts": "3 paragrafi · 0 altri nodi · 1 arco · 1 scelta ⓘ",
+      "editorChoices": [
+        "1. Esci"
+      ],
+      "commentHiddenInHtml": true,
+      "after": "`Fonte bibliografica [2]`\n[Esci](#2)",
+      "commit": "applied",
+      "noteChanged": false,
+      "errors": []
+    },
+    "visible": {
+      "original": "Decidi.\n[](#2)",
+      "afterShuffle": "Decidi.\n[](#3)",
+      "commit": "applied",
+      "saved": "# Due strade\ndisableShortLinks: true\n\n### Partenza {#1}\nDecidi.\n[](#3)\n\n### Lago {#2}\n![][flag-death]\nLa pioggia.\n\n### Bosco {#3}\n![][flag-final]\nIl sole.\n",
+      "exportedLinks": [
+        [
+          "#3",
+          "Bosco"
+        ]
+      ],
+      "index": [
+        [
+          "1",
+          "Partenza",
+          [
+            "3"
+          ]
+        ],
+        [
+          "2",
+          "Lago",
+          []
+        ],
+        [
+          "3",
+          "Bosco",
+          []
+        ]
+      ],
+      "errors": []
+    },
+    "ghost": {
+      "before": "1 errore",
+      "key": "5",
+      "after": "1 errore",
+      "preview": "Nuovo · §5\nPrima\n—\nBozza\n### Scena indipendente {#5}\nContenuto nuovo.\n\n",
+      "canApply": false,
+      "errors": []
+    },
+    "initial": {
+      "indicator": "Controlli OK",
+      "issues": [],
+      "canApply": true,
+      "errors": []
+    },
+    "tabs": {
+      "changed": true,
+      "hostBlock": "Attenzione",
+      "sameSecond": true,
+      "errors": []
+    },
+    "early": {
+      "changed": true,
+      "commit": "Sessione non attiva o aperta in un’altra scheda.",
+      "firstHasNewTitle": false,
+      "hostStillHasSecond": true,
+      "firstShowsApplied": false,
+      "hostAlert": "",
+      "errors": []
+    },
+    "quota": {
+      "quotaChars": 5241984,
+      "commit": "Spazio insufficiente per la sessione. Scarica la bozza prima di chiudere. Il libro resta invariato.",
+      "successMessage": false,
+      "editInMemory": false,
+      "editInSession": false,
+      "manualFileEqualsMemory": false,
+      "editAfterReload": false,
+      "originalAfterReload": true,
+      "errors": []
+    },
+    "basic": {
+      "commit": "applied",
+      "exact": true,
+      "afterReload": true,
+      "correctBackup": true,
+      "errors": []
+    },
+    "cycle": {
+      "counts": "3 paragrafi · 0 altri nodi · 2 archi · 2 scelte ⓘ",
+      "state": "2 avvisi",
+      "errors": []
+    },
+    "collide": {
+      "distinctSession": true,
+      "initial": "0px",
+      "moved": "85.7143px",
+      "differentBook": "0px",
+      "exactText": true,
+      "errors": []
+    }
+  },
+  "firefox": {
+    "version": "153.0",
+    "arrow": {
+      "passed": true,
+      "arrowStyle": [
+        "rgb(176, 45, 82)",
+        "8 5"
+      ],
+      "session": true,
+      "file": true,
+      "tracksDestinationAfterShuffle": true,
+      "errors": []
+    },
+    "bridge": {
+      "passed": true,
+      "readOnly": true,
+      "playAndStyleOnly": true,
+      "errors": []
+    },
+    "properties": {
+      "passed": true,
+      "hover": "§2 · Finale\nBosco\n\nIl sole.\n\n2 parole · 8 caratteri\nIngressi 1 · Uscite 0\nDal punto iniziale · verso un finale",
+      "nativeGroup": "Foresta",
+      "body": "![][flag-death]\n![][flag-fixed]\n![][flag-prova]\n![][flag-indizio]\n`Nota d’autore · Verificare [3] per la seconda stesura.`\n[group]:<> (\"Foresta\")\nIl sole.",
+      "reopened": true,
+      "undo": true,
+      "errors": []
+    },
+    "mapping": {
+      "passed": true,
+      "keyboard": true,
+      "mini": true,
+      "filter": true,
+      "pins": true,
+      "map": true,
+      "rejectOtherBook": true,
+      "manuscriptUnchanged": true,
+      "errors": []
+    },
+    "edge": {
+      "passed": true,
+      "mouse": true,
+      "twoChoices": true,
+      "redirectedOnlySecond": true,
+      "exactFile": true,
+      "errors": []
+    },
+    "play": {
+      "passed": true,
+      "twoEndings": true,
+      "back": true,
+      "restart": true,
+      "manuscriptUnchanged": true,
+      "errors": []
+    },
+    "rightdrag": {
+      "passed": true,
+      "drag": true,
+      "blankRightClick": true,
+      "onlyDraft": true,
+      "errors": []
+    },
+    "recovery": {
+      "passed": true,
+      "explicitRepair": true,
+      "errors": []
+    },
+    "matrix": {
+      "changes": [
+        {
+          "operation": "redirect",
+          "index": 1,
+          "target": "3",
+          "body": "[A](#2) [B](#3) [C](#3)",
+          "error": []
+        },
+        {
+          "operation": "redirect",
+          "index": 2,
+          "target": "2",
+          "body": "[A](#2) [B](#2) [C](#2)",
+          "error": []
+        },
+        {
+          "operation": "repeat_redirect",
+          "index": 1,
+          "target": "3",
+          "body": "[A](#2) [B](#3) [C](#3)",
+          "error": []
+        },
+        {
+          "operation": "label-only",
+          "index": 1,
+          "target": null,
+          "body": "[A](#2) [Nuovo](#2) [C](#3)",
+          "error": []
+        },
+        {
+          "operation": "remove",
+          "index": 1,
+          "target": null,
+          "body": "[A](#2)  [C](#3)",
+          "error": []
+        },
+        {
+          "operation": "text-field",
+          "index": 1,
+          "target": "3",
+          "body": "[A](#2) [B](#3) [C](#3)",
+          "error": []
+        }
+      ],
+      "unchanged": true,
+      "errors": []
+    },
+    "doubleundo": {
+      "applied": [
+        "applied",
+        "applied"
+      ],
+      "twoUndoAndTwoRedo": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "errors": []
+    },
+    "notes": {
+      "before": "`Fonte bibliografica [2]`\n[Esci](#3)",
+      "counts": "3 paragrafi · 0 altri nodi · 1 arco · 1 scelta ⓘ",
+      "editorChoices": [
+        "1. Esci"
+      ],
+      "commentHiddenInHtml": true,
+      "after": "`Fonte bibliografica [2]`\n[Esci](#2)",
+      "commit": "applied",
+      "noteChanged": false,
+      "errors": []
+    },
+    "visible": {
+      "original": "Decidi.\n[](#2)",
+      "afterShuffle": "Decidi.\n[](#3)",
+      "commit": "applied",
+      "saved": "# Due strade\ndisableShortLinks: true\n\n### Partenza {#1}\nDecidi.\n[](#3)\n\n### Lago {#2}\n![][flag-death]\nLa pioggia.\n\n### Bosco {#3}\n![][flag-final]\nIl sole.\n",
+      "exportedLinks": [
+        [
+          "#3",
+          "Bosco"
+        ]
+      ],
+      "index": [
+        [
+          "1",
+          "Partenza",
+          [
+            "3"
+          ]
+        ],
+        [
+          "2",
+          "Lago",
+          []
+        ],
+        [
+          "3",
+          "Bosco",
+          []
+        ]
+      ],
+      "errors": []
+    },
+    "ghost": {
+      "before": "1 errore",
+      "key": "5",
+      "after": "1 errore",
+      "preview": "Nuovo · §5\nPrima\n—\nBozza\n### Scena indipendente {#5}\nContenuto nuovo.\n\n",
+      "canApply": false,
+      "errors": []
+    },
+    "initial": {
+      "indicator": "Controlli OK",
+      "issues": [],
+      "canApply": true,
+      "errors": []
+    },
+    "tabs": {
+      "changed": true,
+      "hostBlock": "Attenzione",
+      "sameSecond": true,
+      "errors": []
+    },
+    "early": {
+      "changed": true,
+      "commit": "Sessione non attiva o aperta in un’altra scheda.",
+      "firstHasNewTitle": false,
+      "hostStillHasSecond": true,
+      "firstShowsApplied": false,
+      "hostAlert": "",
+      "errors": []
+    },
+    "quota": {
+      "quotaChars": 5241984,
+      "commit": "Spazio insufficiente per la sessione. Scarica la bozza prima di chiudere. Il libro resta invariato.",
+      "successMessage": false,
+      "editInMemory": false,
+      "editInSession": false,
+      "manualFileEqualsMemory": false,
+      "editAfterReload": false,
+      "originalAfterReload": true,
+      "errors": []
+    },
+    "basic": {
+      "commit": "applied",
+      "exact": true,
+      "afterReload": true,
+      "correctBackup": true,
+      "errors": []
+    },
+    "cycle": {
+      "counts": "3 paragrafi · 0 altri nodi · 2 archi · 2 scelte ⓘ",
+      "state": "2 avvisi",
+      "errors": []
+    },
+    "collide": {
+      "distinctSession": true,
+      "initial": "0px",
+      "moved": "85.7143px",
+      "differentBook": "0px",
+      "exactText": true,
+      "errors": []
+    }
+  }
+}

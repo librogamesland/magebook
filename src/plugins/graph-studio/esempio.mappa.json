@@ -1,0 +1,82 @@
+{
+  "format": "magebook.graph.2",
+  "title": "L’ultimo battello",
+  "author": "Esempio per Graph Studio",
+  "points": [
+    [
+      "1",
+      {
+        "x": 0,
+        "y": 0,
+        "lines": [
+          [
+            "2",
+            {
+              "paint": "Viola",
+              "dash": false
+            }
+          ],
+          [
+            "3",
+            {
+              "paint": "Ambra",
+              "dash": true
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "2",
+      {
+        "x": -136,
+        "y": 179,
+        "paint": "Viola",
+        "pin": true,
+        "lines": [
+          [
+            "4",
+            {
+              "paint": "Giada",
+              "dash": false
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "3",
+      {
+        "x": 136,
+        "y": 179,
+        "paint": "Ambra",
+        "pin": false,
+        "lines": [
+          [
+            "5",
+            {
+              "paint": "Oceano",
+              "dash": true
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "4",
+      {
+        "x": -136,
+        "y": 358
+      }
+    ],
+    [
+      "5",
+      {
+        "x": 136,
+        "y": 358,
+        "paint": "Oceano",
+        "pin": false
+      }
+    ]
+  ]
+}

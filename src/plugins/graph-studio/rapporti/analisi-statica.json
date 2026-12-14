@@ -1,0 +1,64 @@
+{
+  "magebook_1_2_19": {
+    "src/api.ts": {
+      "ERROR": 2
+    },
+    "src/components/Dialogs.svelte": {
+      "WARNING": 2
+    },
+    "src/components/Editor.svelte": {
+      "WARNING": 1
+    },
+    "src/components/Sidebar.svelte": {
+      "WARNING": 1
+    },
+    "src/components/dialogs/Graph.svelte": {
+      "WARNING": 2
+    },
+    "src/javascript/settings.ts": {
+      "ERROR": 6
+    },
+    "src/javascript/shortcuts.ts": {
+      "ERROR": 3
+    },
+    "src/javascript/xml-js/index.mjs": {
+      "ERROR": 1099
+    },
+    "src/main.ts": {
+      "ERROR": 1
+    },
+    "src/plugins/disabled-template/src/Settings.svelte": {
+      "WARNING": 1
+    },
+    "src/plugins/external-extensions-plugin/src/Settings.svelte": {
+      "WARNING": 1
+    }
+  },
+  "aggiunte_0_2_0": {
+    "src/plugins/graph-studio/src/Widget.svelte": {
+      "ERROR": 15
+    },
+    "src/plugins/graph-studio/src/Workspace.svelte": {
+      "WARNING": 7,
+      "ERROR": 285
+    },
+    "src/plugins/graph-studio/src/analysis.mjs": {
+      "ERROR": 41
+    },
+    "src/plugins/graph-studio/src/host.js": {
+      "ERROR": 9
+    },
+    "src/plugins/graph-studio/src/layout.mjs": {
+      "ERROR": 42
+    },
+    "src/plugins/graph-studio/src/model.mjs": {
+      "ERROR": 57
+    },
+    "src/plugins/graph-studio/src/mount.js": {
+      "ERROR": 6
+    }
+  },
+  "aggiunte_0_2_1": {},
+  "stesse_segnalazioni_senza_plugin_e_con_021": true,
+  "parametri_e_variabili_non_usati_plugin_021": 0
+}

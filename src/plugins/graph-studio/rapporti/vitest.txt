@@ -1,0 +1,26 @@
+
+ RUN  v0.34.4 magebook-main/src
+
+ ✓ plugins/graph-studio/tests/model.test.mjs  (34 tests) 417ms
+stdout | tests/book-utils.test.mjs > action with chapters > should add chapters to a book
+# Title
+
+### 1
+Content of chapter 1
+
+
+### 2
+Content of chapter 2
+
+### 3
+![][flag-final] ![][flag-death]
+content of chapter 3
+
+ ✓ tests/book-utils.test.mjs  (21 tests) 15ms
+ ✓ plugins/graph-studio/tests/properties.test.mjs  (27 tests) 18ms
+
+ Test Files  3 passed (3)
+      Tests  82 passed (82)
+   Start at  15:07:29
+   Duration  2.34s (transform 103ms, setup 0ms, collect 1.29s, tests 450ms, environment 0ms, prepare 332ms)
+

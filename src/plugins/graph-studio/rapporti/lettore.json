@@ -1,0 +1,32 @@
+{
+  "chromium": {
+    "versione": "158.0.8127.0",
+    "percorsi": 11,
+    "passaggi": 81,
+    "file": 21,
+    "righe": 7259,
+    "commenti": 497,
+    "glossario": 19,
+    "stessoTestoDeiFile": true,
+    "ricerca": true,
+    "navigazione": true,
+    "larghezza384": true,
+    "errori": [],
+    "richiesteWeb": []
+  },
+  "firefox": {
+    "versione": "153.0",
+    "percorsi": 11,
+    "passaggi": 81,
+    "file": 21,
+    "righe": 7259,
+    "commenti": 497,
+    "glossario": 19,
+    "stessoTestoDeiFile": true,
+    "ricerca": true,
+    "navigazione": true,
+    "larghezza384": true,
+    "errori": [],
+    "richiesteWeb": []
+  }
+}

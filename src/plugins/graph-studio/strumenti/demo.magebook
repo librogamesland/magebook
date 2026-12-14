@@ -1,0 +1,28 @@
+# L’ultimo battello
+author: Esempio per Graph Studio
+
+### La banchina {#1}
+![][flag-fixed]
+Hai dieci minuti prima che il traghetto lasci l’isola. La busta per tua sorella è ancora sul bancone della biglietteria.
+
+[Corri a riprenderla](#2)
+[Chiedi aiuto al marinaio](#3)
+
+### La biglietteria {#2}
+La porta è chiusa. La bigliettaia ti vede e solleva la busta, poi indica una finestra aperta.
+
+[Passa dalla finestra](#4)
+[Chiedile di lanciarti la busta](#4)
+
+### Il marinaio {#3}
+«Le lettere viaggiano anche senza biglietto», ti dice. Prende la busta e la infila nella giacca.
+
+[Affidati a lui](#5)
+
+### La lettera {#4}
+![][flag-final]
+Raggiungi la passerella all’ultimo istante. Tua sorella riconosce la grafia prima ancora di leggere il suo nome.
+
+### L’altra riva {#5}
+![][flag-final]
+Vedi il battello sparire nella foschia. Poco dopo, dal faro sull’altra riva, arrivano i tre lampi del vostro vecchio segnale.
